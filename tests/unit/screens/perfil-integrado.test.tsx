@@ -1,7 +1,9 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { ProvedorPerfisLeaderboardsApi } from '@/layouts/provedores-aplicacao';
 import { TelaPerfilAtletaAutenticado } from '@/screens/atleta/perfil';
+import type { PerfisLeaderboardsApi } from '@/services/perfis-leaderboards/perfis-leaderboards-api';
 
 const atualizarMinhaConta = vi.fn().mockResolvedValue({});
 const recarregarMinhaConta = vi.fn().mockResolvedValue({});
@@ -68,9 +70,67 @@ vi.mock('@/hooks/use-sessao', () => ({
   }),
 }));
 
+const consultarPerfilEsportivo = vi.fn().mockResolvedValue({
+  nome: 'Gabriel',
+  nomeUsuario: 'gabriel',
+  idade: 27,
+  municipio: { id: 'mun-franca', nome: 'Franca', uf: 'SP' },
+  fotoUrl: null,
+  biografia: null,
+  posicaoPrincipal: 'ATACANTE',
+  estatisticas: {
+    partidas: 12,
+    vitorias: 7,
+    empates: 3,
+    derrotas: 2,
+    gols: 9,
+    defesasNormais: 0,
+    penaltisDefendidos: 0,
+    amarelos: 1,
+    vermelhos: 0,
+  },
+  posicoesLeaderboard: [
+    {
+      recorte: 'GLOBAL',
+      referenciaId: null,
+      referenciaNome: null,
+      posicao: 4,
+      pontosTotais: 55,
+    },
+  ],
+});
+
+const perfisApiMock: PerfisLeaderboardsApi = {
+  consultarPerfilEsportivo,
+  listarHistoricoTimes: vi.fn(),
+  listarHistoricoCampeonatos: vi.fn(),
+  consultarLeaderboardAtletas: vi.fn(),
+  consultarLeaderboardTimes: vi.fn(),
+};
+
+function renderPerfilIntegrado() {
+  return render(
+    <ProvedorPerfisLeaderboardsApi api={perfisApiMock}>
+      <TelaPerfilAtletaAutenticado />
+    </ProvedorPerfisLeaderboardsApi>,
+  );
+}
+
 describe('perfil integrado', () => {
+  it('carrega as estatísticas esportivas reais do próprio atleta', async () => {
+    renderPerfilIntegrado();
+
+    expect(await screen.findByText('12')).toBeVisible();
+    expect(screen.getByText('9')).toBeVisible();
+    expect(screen.getByText('#4')).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: 'Ver perfil público' }),
+    ).toHaveAttribute('href', '/atletas/gabriel');
+    expect(consultarPerfilEsportivo).toHaveBeenCalledWith('gabriel');
+  });
+
   it('permite selecionar município canônico e persiste o UUID', async () => {
-    render(<TelaPerfilAtletaAutenticado />);
+    renderPerfilIntegrado();
     const seletor = await screen.findByLabelText('Município');
     fireEvent.change(seletor, { target: { value: 'mun-restinga' } });
     fireEvent.click(screen.getByRole('button', { name: 'Salvar perfil' }));
@@ -81,7 +141,7 @@ describe('perfil integrado', () => {
   });
 
   it('liga o perfil às rotas integradas de segurança da conta', async () => {
-    render(<TelaPerfilAtletaAutenticado />);
+    renderPerfilIntegrado();
 
     expect(
       screen.getByRole('link', { name: 'Alterar e-mail' }),

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, type ReactNode } from 'react';
 
 import type { ModoAplicacao } from '@/config/modo-aplicacao';
 import { ProvedorAdministracaoGlobalApi } from '@/contexts/administracao-global-api';
@@ -30,12 +30,18 @@ import { ConsentimentosHttp } from '@/services/consentimentos/consentimentos-htt
 import type { CampeonatosApi } from '@/services/campeonatos/campeonatos-api';
 import { CampeonatosHttp } from '@/services/campeonatos/campeonatos-http';
 import { CampeonatosPrototipo } from '@/services/campeonatos/campeonatos-prototipo';
+import type { MonetizacaoApi } from '@/services/monetizacao/monetizacao-api';
+import { MonetizacaoHttp } from '@/services/monetizacao/monetizacao-http';
+import { MonetizacaoPrototipo } from '@/services/monetizacao/monetizacao-prototipo';
 import type { MunicipiosApi } from '@/services/municipios/municipios-api';
 import { MunicipiosHttp } from '@/services/municipios/municipios-http';
 import { MunicipiosPrototipo } from '@/services/municipios/municipios-prototipo';
 import type { PartidasApi } from '@/services/partidas/partidas-api';
 import { PartidasHttp } from '@/services/partidas/partidas-http';
 import { PartidasPrototipo } from '@/services/partidas/partidas-prototipo';
+import type { PerfisLeaderboardsApi } from '@/services/perfis-leaderboards/perfis-leaderboards-api';
+import { PerfisLeaderboardsHttp } from '@/services/perfis-leaderboards/perfis-leaderboards-http';
+import { PerfisLeaderboardsPrototipo } from '@/services/perfis-leaderboards/perfis-leaderboards-prototipo';
 import { PartidasChaveamentoPrototipo } from '@/services/prototipo/partidas-chaveamento-prototipo';
 import type { GestaoPrefeiturasApi } from '@/services/prefeituras/gestao-prefeituras-api';
 import type { PrefeiturasApi } from '@/services/prefeituras/prefeituras-api';
@@ -45,6 +51,56 @@ import type { TimesApi } from '@/services/times/times-api';
 import { TimesHttp } from '@/services/times/times-http';
 import { TimesPrototipo } from '@/services/times/times-prototipo';
 import { ProvedorSessao } from '@/stores/sessao';
+
+const ContextoPerfisLeaderboardsApi =
+  createContext<PerfisLeaderboardsApi | null>(null);
+const ContextoMonetizacaoApi = createContext<MonetizacaoApi | null>(null);
+
+export function ProvedorPerfisLeaderboardsApi({
+  api,
+  children,
+}: {
+  api: PerfisLeaderboardsApi;
+  children: ReactNode;
+}) {
+  return (
+    <ContextoPerfisLeaderboardsApi.Provider value={api}>
+      {children}
+    </ContextoPerfisLeaderboardsApi.Provider>
+  );
+}
+
+export function usePerfisLeaderboardsApi(): PerfisLeaderboardsApi {
+  const api = useContext(ContextoPerfisLeaderboardsApi);
+  if (!api) {
+    throw new Error(
+      'usePerfisLeaderboardsApi deve ser usado dentro do provedor.',
+    );
+  }
+  return api;
+}
+
+export function ProvedorMonetizacaoApi({
+  api,
+  children,
+}: {
+  api: MonetizacaoApi;
+  children: ReactNode;
+}) {
+  return (
+    <ContextoMonetizacaoApi.Provider value={api}>
+      {children}
+    </ContextoMonetizacaoApi.Provider>
+  );
+}
+
+export function useMonetizacaoApi(): MonetizacaoApi {
+  const api = useContext(ContextoMonetizacaoApi);
+  if (!api) {
+    throw new Error('useMonetizacaoApi deve ser usado dentro do provedor.');
+  }
+  return api;
+}
 
 type ApisAplicacao = {
   autenticacao: AutenticacaoApi;
@@ -58,6 +114,8 @@ type ApisAplicacao = {
   gestaoPrefeituras: GestaoPrefeiturasApi | null;
   campeonatos: CampeonatosApi;
   partidas: PartidasApi;
+  perfisLeaderboards: PerfisLeaderboardsApi;
+  monetizacao: MonetizacaoApi;
 };
 
 export function criarApisAplicacao(modo: ModoAplicacao): ApisAplicacao {
@@ -87,6 +145,10 @@ export function criarApisAplicacao(modo: ModoAplicacao): ApisAplicacao {
         (accessToken) => autenticacao.obterContaAtivaId(accessToken),
         partidasChaveamento,
       ),
+      perfisLeaderboards: new PerfisLeaderboardsPrototipo(),
+      monetizacao: new MonetizacaoPrototipo((accessToken) =>
+        autenticacao.obterContaAtivaId(accessToken),
+      ),
     };
   }
 
@@ -109,6 +171,8 @@ export function criarApisAplicacao(modo: ModoAplicacao): ApisAplicacao {
     gestaoPrefeituras: prefeituras,
     campeonatos: campeonatosHttp,
     partidas: partidasHttp,
+    perfisLeaderboards: new PerfisLeaderboardsHttp(cliente),
+    monetizacao: new MonetizacaoHttp(cliente),
   };
 }
 
@@ -134,12 +198,18 @@ export function ProvedoresAplicacao({
                       <ProvedorPartidasApi api={apis.partidas}>
                         <ProvedorCamposApi api={apis.campos}>
                           <ProvedorGestaoCamposApi api={apis.gestaoCampos}>
-                            <ProvedorSessao
-                              api={apis.autenticacao}
-                              modo={modo === 'hibrido' ? 'prototipo' : modo}
+                            <ProvedorPerfisLeaderboardsApi
+                              api={apis.perfisLeaderboards}
                             >
-                              {children}
-                            </ProvedorSessao>
+                              <ProvedorMonetizacaoApi api={apis.monetizacao}>
+                                <ProvedorSessao
+                                  api={apis.autenticacao}
+                                  modo={modo === 'hibrido' ? 'prototipo' : modo}
+                                >
+                                  {children}
+                                </ProvedorSessao>
+                              </ProvedorMonetizacaoApi>
+                            </ProvedorPerfisLeaderboardsApi>
                           </ProvedorGestaoCamposApi>
                         </ProvedorCamposApi>
                       </ProvedorPartidasApi>

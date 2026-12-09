@@ -1,7 +1,7 @@
 'use client';
 
+import { Award, Trophy } from 'lucide-react';
 import Link from 'next/link';
-import { Trophy } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 
 import { CabecalhoPagina } from '@/components/layout/cabecalho-pagina';
@@ -11,13 +11,19 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useAutenticacaoApi } from '@/contexts/autenticacao-api';
-import { useMunicipiosApi } from '@/contexts/municipios-api';
 import { useModoAplicacao } from '@/contexts/modo-aplicacao';
+import { useMunicipiosApi } from '@/contexts/municipios-api';
 import { useSessao } from '@/hooks/use-sessao';
+import { usePerfisLeaderboardsApi } from '@/layouts/provedores-aplicacao';
 import { obterAtletaPublicoDaContaPrototipo } from '@/mocks/atleta/perfis-contas';
 import type { MinhaConta, PosicaoPrincipal } from '@/types/api/autenticacao';
-import type { AtletaPublico } from '@/types/publico';
 import type { Municipio } from '@/types/api/municipios';
+import type {
+  PerfilEsportivoJogador,
+  RecorteLeaderboard,
+} from '@/types/api/perfis-leaderboards';
+import type { AtletaPublico } from '@/types/publico';
+import { normalizarUrlMidia } from '@/utils/url-midia';
 
 const posicoes: Array<{ value: PosicaoPrincipal; label: string }> = [
   { value: 'GOLEIRO', label: 'Goleiro' },
@@ -27,12 +33,175 @@ const posicoes: Array<{ value: PosicaoPrincipal; label: string }> = [
   { value: 'ATACANTE', label: 'Atacante' },
 ];
 
+const recorteLabel: Record<RecorteLeaderboard, string> = {
+  GLOBAL: 'Global',
+  MUNICIPIO: 'Municipal',
+  CAMPEONATO: 'Campeonato',
+};
+
+function EstatisticasPerfilIntegrado({ nomeUsuario }: { nomeUsuario: string }) {
+  const perfisApi = usePerfisLeaderboardsApi();
+  const [estado, setEstado] = useState<{
+    chave: string | null;
+    perfil: PerfilEsportivoJogador | null;
+    falhou: boolean;
+  }>({ chave: null, perfil: null, falhou: false });
+
+  useEffect(() => {
+    let ativo = true;
+    void perfisApi.consultarPerfilEsportivo(nomeUsuario).then(
+      (perfil) => {
+        if (!ativo) return;
+        setEstado({ chave: nomeUsuario, perfil, falhou: false });
+      },
+      () => {
+        if (!ativo) return;
+        setEstado({ chave: nomeUsuario, perfil: null, falhou: true });
+      },
+    );
+    return () => {
+      ativo = false;
+    };
+  }, [nomeUsuario, perfisApi]);
+
+  if (estado.chave !== nomeUsuario) {
+    return (
+      <section
+        aria-label="Suas estatísticas"
+        className="mb-6 border-t-4 border-accent bg-green-dark p-5 text-white"
+      >
+        <p role="status" className="text-sm text-white/80">
+          Carregando estatísticas esportivas...
+        </p>
+      </section>
+    );
+  }
+
+  if (estado.falhou || !estado.perfil) {
+    return (
+      <section
+        aria-label="Suas estatísticas"
+        className="mb-6 border border-border/70 bg-card p-5"
+      >
+        <h2 className="font-display text-xl font-bold uppercase">
+          Suas estatísticas
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Não foi possível carregar suas estatísticas esportivas agora. Você
+          ainda pode editar seus dados básicos normalmente.
+        </p>
+      </section>
+    );
+  }
+
+  const { estatisticas, posicoesLeaderboard, posicaoPrincipal } = estado.perfil;
+  const mostrarDefesas =
+    posicaoPrincipal === 'GOLEIRO' ||
+    estatisticas.defesasNormais > 0 ||
+    estatisticas.penaltisDefendidos > 0;
+
+  return (
+    <section
+      aria-label="Suas estatísticas"
+      className="mb-6 border-t-4 border-accent bg-green-dark p-5 text-white"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="font-display text-xl font-bold uppercase">
+            Suas estatísticas
+          </h2>
+          <p className="mt-1 text-sm text-white/70">
+            Números publicados nas competições do CampoLivre
+          </p>
+        </div>
+        <Link
+          href={`/atletas/${encodeURIComponent(nomeUsuario)}`}
+          className="text-xs font-semibold tracking-[0.08em] text-accent uppercase hover:underline"
+        >
+          Ver perfil público
+        </Link>
+      </div>
+
+      <dl className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <div>
+          <dt className="text-xs uppercase tracking-[0.06em] text-white/70">
+            Partidas
+          </dt>
+          <dd className="font-display text-4xl font-bold">
+            {estatisticas.partidas}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-xs uppercase tracking-[0.06em] text-white/70">
+            Gols
+          </dt>
+          <dd className="font-display text-4xl font-bold">
+            {estatisticas.gols}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-xs uppercase tracking-[0.06em] text-white/70">
+            Vitórias
+          </dt>
+          <dd className="font-display text-4xl font-bold">
+            {estatisticas.vitorias}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-xs uppercase tracking-[0.06em] text-white/70">
+            Empates / Derrotas
+          </dt>
+          <dd className="font-display text-3xl font-bold">
+            {estatisticas.empates} / {estatisticas.derrotas}
+          </dd>
+        </div>
+      </dl>
+
+      <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 border-t border-white/15 pt-4 text-xs text-white/80">
+        <span>Cartões amarelos: {estatisticas.amarelos}</span>
+        <span>Cartões vermelhos: {estatisticas.vermelhos}</span>
+        {mostrarDefesas ? (
+          <>
+            <span>Defesas normais: {estatisticas.defesasNormais}</span>
+            <span>Pênaltis defendidos: {estatisticas.penaltisDefendidos}</span>
+          </>
+        ) : null}
+      </div>
+
+      {posicoesLeaderboard.length ? (
+        <div className="mt-4 border-t border-white/15 pt-4">
+          <p className="text-xs font-semibold tracking-[0.1em] text-accent uppercase">
+            Posições em leaderboards
+          </p>
+          <ul className="mt-2 flex flex-wrap gap-3 text-xs">
+            {posicoesLeaderboard.map((pos, index) => (
+              <li
+                key={`${pos.recorte}-${pos.referenciaId ?? 'global'}-${index}`}
+                className="flex items-center gap-1.5 border border-white/20 px-2.5 py-1"
+              >
+                <Award className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                <span>
+                  {recorteLabel[pos.recorte]}
+                  {pos.referenciaNome ? ` · ${pos.referenciaNome}` : ''}:{' '}
+                  <strong>#{pos.posicao}</strong> ({pos.pontosTotais} pts)
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
 function EditorPerfil({
   conta,
   atletaPublico,
+  modoIntegrado,
 }: {
   conta: MinhaConta;
   atletaPublico?: AtletaPublico | undefined;
+  modoIntegrado: boolean;
 }) {
   const api = useAutenticacaoApi();
   const municipiosApi = useMunicipiosApi();
@@ -50,6 +219,7 @@ function EditorPerfil({
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [mensagem, setMensagem] = useState<string | null>(null);
+  const fotoUrl = normalizarUrlMidia(conta.fotoUrl);
   const titulos =
     atletaPublico?.campeonatos.filter(
       (participacao) => participacao.resultado === 'Campeão',
@@ -133,7 +303,9 @@ function EditorPerfil({
         }
       />
 
-      {atletaPublico ? (
+      {modoIntegrado ? (
+        <EstatisticasPerfilIntegrado nomeUsuario={conta.nomeUsuario} />
+      ) : atletaPublico ? (
         <section
           aria-label="Suas estatísticas"
           className="mb-6 border-t-4 border-accent bg-green-dark p-5 text-white"
@@ -273,6 +445,20 @@ function EditorPerfil({
               onChange={(event) => setArquivo(event.target.files?.[0] ?? null)}
             />
           </CampoFormulario>
+          <div className="flex items-center gap-3">
+            {fotoUrl ? (
+              <img
+                src={fotoUrl}
+                alt={`Foto de ${conta.nome}`}
+                className="h-14 w-14 rounded-md border border-border object-cover"
+              />
+            ) : null}
+            <p className="text-sm text-muted-foreground">
+              {fotoUrl
+                ? 'Sua conta possui uma foto pública cadastrada.'
+                : 'Sua conta está sem foto pública cadastrada.'}
+            </p>
+          </div>
           <div className="flex flex-wrap gap-3">
             <Button
               type="submit"
@@ -321,15 +507,18 @@ export function TelaPerfilAtletaAutenticado() {
   const { session } = useSessao();
   const modo = useModoAplicacao();
   if (!session) return <p role="status">Carregando perfil...</p>;
-  const atletaPublico =
-    session.prototipo || modo === 'hibrido'
-      ? obterAtletaPublicoDaContaPrototipo(session.minhaConta.id)
-      : undefined;
+  const usarDadosDemonstrativos = Boolean(
+    session.prototipo || modo === 'hibrido',
+  );
+  const atletaPublico = usarDadosDemonstrativos
+    ? obterAtletaPublicoDaContaPrototipo(session.minhaConta.id)
+    : undefined;
   return (
     <EditorPerfil
       key={session.minhaConta.id}
       conta={session.minhaConta}
       atletaPublico={atletaPublico}
+      modoIntegrado={!usarDadosDemonstrativos}
     />
   );
 }
