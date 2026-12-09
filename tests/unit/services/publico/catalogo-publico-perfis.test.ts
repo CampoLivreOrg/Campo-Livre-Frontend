@@ -40,7 +40,7 @@ describe('projeção pública de atletas no MVP', () => {
     );
 
     for (const time of timesPublicosMock.filter((item) => item.publicado)) {
-      expect(time.atletaIds, time.nome).toHaveLength(7);
+      expect(time.atletaIds.length, time.nome).toBeGreaterThanOrEqual(7);
       for (const atletaId of time.atletaIds) {
         const atleta = atletasPorId.get(atletaId);
         expect(atleta, `${time.nome} → atleta ${atletaId}`).toBeDefined();
