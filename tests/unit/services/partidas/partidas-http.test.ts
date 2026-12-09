@@ -200,4 +200,61 @@ describe('PartidasHttp', () => {
       ],
     ]);
   });
+
+  it('salva escalação, consulta/baixa PDF da súmula e consulta estatísticas do jogador', async () => {
+    const request = vi.fn().mockResolvedValue({});
+    const requestBlob = vi.fn().mockResolvedValue({
+      blob: new Blob(['pdf'], { type: 'application/pdf' }),
+      filename: 'sumula-1.pdf',
+    });
+    const api = new PartidasHttp({ request, requestBlob });
+
+    await api.salvarEscalacao('partida-1', 'tc-1', 'token', {
+      atletas: [
+        {
+          atletaCampeonatoId: 'ac-1',
+          situacao: 'TITULAR',
+          posicaoUsada: 'GOLEIRO',
+          numeroCamisa: 1,
+          ordem: 1,
+        },
+      ],
+    });
+    await api.consultarStatusPdfSumula('partida-1', 'token', true);
+    const pdf = await api.baixarPdfSumula('partida-1', 'token');
+    await api.consultarEstatisticasJogador('marcos.oliveira', {
+      campeonatoId: 'camp-1',
+    });
+
+    expect(pdf.filename).toBe('sumula-1.pdf');
+    expect(request.mock.calls).toEqual([
+      [
+        '/partidas/partida-1/escalacoes/tc-1',
+        {
+          method: 'PUT',
+          accessToken: 'token',
+          body: {
+            atletas: [
+              {
+                atletaCampeonatoId: 'ac-1',
+                situacao: 'TITULAR',
+                posicaoUsada: 'GOLEIRO',
+                numeroCamisa: 1,
+                ordem: 1,
+              },
+            ],
+          },
+        },
+      ],
+      [
+        '/partidas/partida-1/sumula/pdf?exigirDisponivel=true',
+        { accessToken: 'token' },
+      ],
+      ['/jogadores/marcos.oliveira/estatisticas?campeonatoId=camp-1'],
+    ]);
+    expect(requestBlob).toHaveBeenCalledWith(
+      '/partidas/partida-1/sumula/pdf/conteudo',
+      { accessToken: 'token' },
+    );
+  });
 });

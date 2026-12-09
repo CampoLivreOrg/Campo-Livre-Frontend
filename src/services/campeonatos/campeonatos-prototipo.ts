@@ -10,16 +10,19 @@ import {
   vinculosCampeonatoOrganizadorMock,
 } from '@/mocks/organizador/dados-organizador';
 import type {
+  AceiteConviteCampeonato,
   AtualizacaoCampeonato,
   CampeonatoAdministrado,
   CampeonatoConsultado,
   CampeonatoCriado,
   CampeonatoPublicoResumo,
+  ComposicaoElencoCampeonato,
   ConfrontoManual,
   ConfiguracaoFase,
   ConfiguracaoRegulamento,
-  ConviteCampeonatoRecebidoPrototipo,
   ConviteCampeonatoEnviado,
+  ConviteCampeonatoRecebidoPrototipo,
+  ConviteCampeonatoRecebidoTime,
   CriterioDesempate,
   CriacaoCampeonato,
   DetalheAdministrativoCampeonato,
@@ -29,12 +32,16 @@ import type {
   FasesPersistidasCampeonato,
   FiltrosCampeonatosPublicos,
   FormatoCampeonato,
+  HistoricoCampeonato,
   OrganizadorCampeonato,
   Pagina,
   PaginaTimesParticipantes,
   PartidaManual,
   PosicaoManual,
+  RecusaConviteCampeonato,
+  ResultadoMaterializacaoMataMata,
   ResultadoValidacaoCampeonato,
+  RetiradaTimeCampeonato,
   UsuarioElegivelOrganizador,
 } from '@/types/api/campeonatos';
 
@@ -124,12 +131,7 @@ export class CampeonatosPrototipo implements CampeonatosApi {
   >();
   private readonly respostasMataMata = new Map<
     string,
-    {
-      campeonatoId: string;
-      modo: 'AUTOMATICA' | 'MANUAL';
-      confrontosCriados: number;
-      estruturaGeradaEm: string;
-    }
+    ResultadoMaterializacaoMataMata
   >();
   private readonly fasesPorCampeonato = new Map<string, ConfiguracaoFase[]>();
   private readonly convitesPorCampeonato = new Map<
@@ -963,6 +965,153 @@ export class CampeonatosPrototipo implements CampeonatosApi {
     return convite;
   }
 
+  async listarConvitesRecebidosTime(
+    timeId: string,
+    accessToken: string,
+    pagina = 1,
+    tamanho = 20,
+    status?: ConviteCampeonatoRecebidoTime['status'],
+  ): Promise<Pagina<ConviteCampeonatoRecebidoTime>> {
+    this.autenticar(accessToken);
+    const todos = [...this.convitesPorCampeonato.entries()]
+      .flatMap(([campeonatoId, convites]) =>
+        convites
+          .filter(
+            (convite) =>
+              convite.time.id === timeId &&
+              (!status || convite.status === status),
+          )
+          .map((convite) => {
+            const campeonato = this.obter(campeonatoId);
+            return {
+              conviteId: convite.conviteId,
+              campeonatoId,
+              campeonatoNome: campeonato.nome,
+              status: convite.status,
+              expiraEm: convite.expiraEm,
+            };
+          }),
+      )
+      .sort((a, b) =>
+        a.campeonatoNome.localeCompare(b.campeonatoNome, 'pt-BR'),
+      );
+    const inicio = (pagina - 1) * tamanho;
+    return {
+      itens: todos.slice(inicio, inicio + tamanho),
+      pagina,
+      tamanho,
+      totalItens: todos.length,
+      totalPaginas: Math.ceil(todos.length / tamanho),
+    };
+  }
+
+  async aceitarConviteCampeonato(
+    token: string,
+    accessToken: string,
+  ): Promise<AceiteConviteCampeonato> {
+    this.autenticar(accessToken);
+    for (const [campeonatoId, convites] of this.convitesPorCampeonato) {
+      const convite = convites.find((item) => item.conviteId === token);
+      if (!convite) continue;
+      if (convite.status !== 'PENDENTE') {
+        throw new Error('ESTADO_INCOMPATIVEL');
+      }
+      convite.status = 'ACEITO';
+      convite.encerradoEm = new Date().toISOString();
+      convite.podeCancelar = false;
+      const campeonato = this.obter(campeonatoId);
+      const timeIdNumero = Number(convite.time.id);
+      if (!campeonato.timeIds.includes(timeIdNumero)) {
+        campeonato.timeIds.push(timeIdNumero);
+      }
+      return {
+        campeonatoId,
+        timeId: convite.time.id,
+        statusParticipacao: 'ATIVO',
+        ordemInscricao: campeonato.timeIds.indexOf(timeIdNumero) + 1,
+      };
+    }
+    throw new Error('RECURSO_NAO_ENCONTRADO');
+  }
+
+  async recusarConviteCampeonato(
+    token: string,
+    accessToken: string,
+  ): Promise<RecusaConviteCampeonato> {
+    this.autenticar(accessToken);
+    for (const convites of this.convitesPorCampeonato.values()) {
+      const convite = convites.find((item) => item.conviteId === token);
+      if (!convite) continue;
+      if (convite.status !== 'PENDENTE') {
+        throw new Error('ESTADO_INCOMPATIVEL');
+      }
+      const respondidoEm = new Date().toISOString();
+      convite.status = 'RECUSADO';
+      convite.encerradoEm = respondidoEm;
+      convite.podeCancelar = false;
+      return {
+        conviteId: convite.conviteId,
+        status: 'RECUSADO',
+        respondidoEm,
+      };
+    }
+    throw new Error('RECURSO_NAO_ENCONTRADO');
+  }
+
+  async comporElencoCampeonato(
+    campeonatoId: string,
+    timeId: string,
+    accessToken: string,
+    membroTimeIds: string[],
+  ): Promise<ComposicaoElencoCampeonato> {
+    this.autenticar(accessToken);
+    this.obter(campeonatoId);
+    const unicos = Array.from(new Set(membroTimeIds));
+    return {
+      timeId,
+      atletasAtivos: unicos.length,
+      pendencias: unicos.length < 7 ? ['Elenco abaixo do mínimo'] : [],
+    };
+  }
+
+  async retirarTimeCampeonato(
+    campeonatoId: string,
+    timeId: string,
+    accessToken: string,
+  ): Promise<RetiradaTimeCampeonato> {
+    this.autenticar(accessToken);
+    const campeonato = this.obter(campeonatoId);
+    const indice = campeonato.timeIds.indexOf(Number(timeId));
+    if (indice >= 0) campeonato.timeIds.splice(indice, 1);
+    return {
+      campeonatoId,
+      timeId,
+      statusParticipacao: 'INATIVO',
+      retiradoEm: new Date().toISOString(),
+    };
+  }
+
+  async consultarHistoricoCampeonato(
+    campeonatoId: string,
+  ): Promise<HistoricoCampeonato> {
+    const campeonato = this.obter(campeonatoId);
+    if (
+      campeonato.estado !== 'ENCERRADO' &&
+      campeonato.estado !== 'CANCELADO'
+    ) {
+      throw new Error('ESTADO_INCOMPATIVEL');
+    }
+    return {
+      campeonatoId,
+      status: campeonato.estado,
+      participantes: campeonato.timeIds.map((id) => {
+        const time = obterTimePublico(id);
+        return { timeId: String(id), nome: time?.nome ?? `Time ${id}` };
+      }),
+      resultadosDerivados: true,
+    };
+  }
+
   async listarConvitesRecebidosComoCapitao(
     accessToken: string,
     pagina = 1,
@@ -1070,9 +1219,9 @@ export class CampeonatosPrototipo implements CampeonatosApi {
   async consultarElencoContextual(
     campeonatoId: string,
     timeId: string,
-    accessToken: string,
+    accessToken?: string,
   ): Promise<ElencoContextualCampeonato> {
-    this.autorizar(campeonatoId, accessToken);
+    if (accessToken) this.autenticar(accessToken);
     const time = obterTimePublico(timeId);
     const nomesAtletas = obterAtletasDoTimeNoCampeonatoPrototipo(
       campeonatoId,
@@ -1447,9 +1596,9 @@ export class CampeonatosPrototipo implements CampeonatosApi {
     campeonatoId: string,
     accessToken: string,
     modo: 'AUTOMATICA' | 'MANUAL',
-    confrontosManuais: ConfrontoManual[],
+    ordemTimes: string[],
     idempotencyKey: string,
-  ) {
+  ): Promise<ResultadoMaterializacaoMataMata> {
     const autorizado = this.autorizar(campeonatoId, accessToken);
     const chaveIdempotencia = this.chaveIdempotencia(
       autorizado.vinculo.contaId,
@@ -1457,7 +1606,7 @@ export class CampeonatosPrototipo implements CampeonatosApi {
       idempotencyKey,
       campeonatoId,
     );
-    const payload = { modo, confrontosManuais };
+    const payload = modo === 'MANUAL' ? { modo, ordemTimes } : { modo };
     const respostaAnterior = this.respostaIdempotente(
       chaveIdempotencia,
       payload,
@@ -1481,70 +1630,68 @@ export class CampeonatosPrototipo implements CampeonatosApi {
 
     const estruturaGeradaEm = new Date().toISOString();
     let confrontosProjetados: ConfrontoManual[];
-    if (modo === 'MANUAL') {
-      confrontosProjetados = confrontosManuais.map((confronto) => ({
-        ...confronto,
-      }));
+    const faseClassificatoria = fases.find(
+      (item) => item.ordem < (fase?.ordem ?? 1) && item.tipo !== 'MATA_MATA',
+    );
+    const quantidadeVagas = faseClassificatoria
+      ? (faseClassificatoria.quantidadeGrupos ?? 1) *
+        (faseClassificatoria.classificadosPorGrupo ?? 0)
+      : 0;
+    const times: Array<string | null> =
+      modo === 'MANUAL'
+        ? ordemTimes.filter(
+            (timeId, indice, todos) => todos.indexOf(timeId) === indice,
+          )
+        : faseClassificatoria
+          ? Array.from({ length: quantidadeVagas }, () => null)
+          : [...distribuicao.posicoes]
+              .sort((a, b) => a.posicao - b.posicao)
+              .map((posicao) => posicao.timeId)
+              .filter(
+                (timeId, indice, todos) => todos.indexOf(timeId) === indice,
+              );
+    if (times.length < 2) {
+      confrontosProjetados = [];
     } else {
-      const faseClassificatoria = fases.find(
-        (item) => item.ordem < (fase?.ordem ?? 1) && item.tipo !== 'MATA_MATA',
-      );
-      const quantidadeVagas = faseClassificatoria
-        ? (faseClassificatoria.quantidadeGrupos ?? 1) *
-          (faseClassificatoria.classificadosPorGrupo ?? 0)
-        : 0;
-      const times: Array<string | null> = faseClassificatoria
-        ? Array.from({ length: quantidadeVagas }, () => null)
-        : [...distribuicao.posicoes]
-            .sort((a, b) => a.posicao - b.posicao)
-            .map((posicao) => posicao.timeId)
-            .filter(
-              (timeId, indice, todos) => todos.indexOf(timeId) === indice,
-            );
-      if (times.length < 2) {
-        confrontosProjetados = [];
-      } else {
-        const tamanhoChave = 2 ** Math.ceil(Math.log2(times.length));
-        const quantidadeRodadas = Math.log2(tamanhoChave);
-        const chavesPorRodada: string[][] = [];
-        for (let rodada = 1; rodada <= quantidadeRodadas; rodada += 1) {
-          chavesPorRodada.push(
-            Array.from(
-              { length: tamanhoChave / 2 ** rodada },
-              (_, indice) => `automatico-${rodada}-${indice + 1}`,
-            ),
-          );
-        }
-        confrontosProjetados = chavesPorRodada.flatMap((chaves, indiceRodada) =>
-          chaves.map((chaveLocal, indice) => {
-            const rodada = indiceRodada + 1;
-            const timeAId = rodada === 1 ? (times[indice] ?? null) : null;
-            const timeBId =
-              rodada === 1 ? (times[tamanhoChave - 1 - indice] ?? null) : null;
-            const destino =
-              chavesPorRodada[indiceRodada + 1]?.[Math.floor(indice / 2)] ??
-              null;
-            return {
-              chaveLocal,
-              faseId,
-              rodada,
-              ordem: indice + 1,
-              tipo:
-                rodada === 1 && Boolean(timeAId) !== Boolean(timeBId)
-                  ? ('BYE' as const)
-                  : ('NORMAL' as const),
-              timeAId,
-              timeBId,
-              confrontoDestinoChaveLocal: destino,
-              posicaoDestino: destino ? (indice % 2 === 0 ? 'A' : 'B') : null,
-              criterioByeAplicado:
-                rodada === 1 && Boolean(timeAId) !== Boolean(timeBId)
-                  ? ('SEMENTE' as const)
-                  : null,
-            };
-          }),
+      const tamanhoChave = 2 ** Math.ceil(Math.log2(times.length));
+      const quantidadeRodadas = Math.log2(tamanhoChave);
+      const chavesPorRodada: string[][] = [];
+      for (let rodada = 1; rodada <= quantidadeRodadas; rodada += 1) {
+        chavesPorRodada.push(
+          Array.from(
+            { length: tamanhoChave / 2 ** rodada },
+            (_, indice) => `${modo.toLowerCase()}-${rodada}-${indice + 1}`,
+          ),
         );
       }
+      confrontosProjetados = chavesPorRodada.flatMap((chaves, indiceRodada) =>
+        chaves.map((chaveLocal, indice) => {
+          const rodada = indiceRodada + 1;
+          const timeAId = rodada === 1 ? (times[indice] ?? null) : null;
+          const timeBId =
+            rodada === 1 ? (times[tamanhoChave - 1 - indice] ?? null) : null;
+          const destino =
+            chavesPorRodada[indiceRodada + 1]?.[Math.floor(indice / 2)] ?? null;
+          return {
+            chaveLocal,
+            faseId,
+            rodada,
+            ordem: indice + 1,
+            tipo:
+              rodada === 1 && Boolean(timeAId) !== Boolean(timeBId)
+                ? ('BYE' as const)
+                : ('NORMAL' as const),
+            timeAId,
+            timeBId,
+            confrontoDestinoChaveLocal: destino,
+            posicaoDestino: destino ? (indice % 2 === 0 ? 'A' : 'B') : null,
+            criterioByeAplicado:
+              rodada === 1 && Boolean(timeAId) !== Boolean(timeBId)
+                ? ('SEMENTE' as const)
+                : null,
+          };
+        }),
+      );
     }
 
     const idsPorChave = new Map(
@@ -1615,10 +1762,13 @@ export class CampeonatosPrototipo implements CampeonatosApi {
     );
     if (confrontosProjetados.length === 0) materializadas.add(faseId);
     this.fasesMaterializadasPorCampeonato.set(campeonatoId, materializadas);
-    const resposta = {
+    const resposta: ResultadoMaterializacaoMataMata = {
       campeonatoId,
       modo,
       confrontosCriados: confrontosProjetados.length,
+      partidasCriadas: confrontosProjetados.filter(
+        (confronto) => confronto.tipo === 'NORMAL',
+      ).length,
       estruturaGeradaEm,
     };
     this.registrarRespostaIdempotente(

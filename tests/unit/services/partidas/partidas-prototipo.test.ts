@@ -325,4 +325,34 @@ describe('PartidasPrototipo', () => {
       );
     }
   });
+
+  it('salva escalação, consulta status/download do PDF e estatísticas do jogador no protótipo', async () => {
+    const api = new PartidasPrototipo(() => 'mock-person-1');
+    const salva = await api.salvarEscalacao('1', 'tc-1', 'token', {
+      atletas: [
+        {
+          atletaCampeonatoId: 'ac-1',
+          situacao: 'TITULAR',
+          posicaoUsada: 'GOLEIRO',
+          numeroCamisa: 1,
+        },
+      ],
+    });
+    expect(salva.estado).toBe('RASCUNHO');
+    expect(salva.versao).toBe(1);
+
+    const consultada = await api.consultarEscalacao('1', 'tc-1', 'token');
+    expect(consultada.atletas).toHaveLength(1);
+
+    const statusPdf = await api.consultarStatusPdfSumula('1', 'token');
+    expect(statusPdf.podeBaixar).toBe(true);
+
+    const pdf = await api.baixarPdfSumula('1', 'token');
+    expect(pdf.filename).toBe('sumula-1.pdf');
+
+    const stats = await api.consultarEstatisticasJogador('marcosoliveira', {
+      campeonatoId: '1',
+    });
+    expect(stats.recorte.campeonatoId).toBe('1');
+  });
 });

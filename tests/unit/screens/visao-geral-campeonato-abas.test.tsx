@@ -26,9 +26,39 @@ const api = vi.hoisted(() => ({
     },
     autoridade: {
       funcao: 'RESPONSAVEL',
-      permissoes: ['EDITAR_DADOS', 'GERENCIAR_EQUIPE'],
+      permissoes: ['EDITAR_DADOS', 'GERENCIAR_EQUIPE', 'CONFIGURAR_ESTRUTURA'],
     },
     operacoesPermitidas: ['ATUALIZAR', 'VALIDAR_CONFIGURACAO', 'CANCELAR'],
+  }),
+  consultarFases: vi.fn().mockResolvedValue({
+    campeonatoId: '1',
+    versaoConfiguracao: 3,
+    fases: [
+      {
+        faseId: 'fase-1',
+        nome: 'Fase única',
+        ordem: 1,
+        tipo: 'PONTOS_CORRIDOS',
+        quantidadeTurnos: 1,
+        classificadosPorGrupo: null,
+        grupos: [],
+        statusMaterializacao: 'NAO_GERADA',
+      },
+    ],
+  }),
+  configurarRegulamento: vi.fn().mockResolvedValue({
+    campeonatoId: '1',
+    versaoConfiguracao: 4,
+    atualizadoEm: '2026-09-01T12:00:00.000Z',
+  }),
+  configurarCriteriosDesempate: vi.fn().mockResolvedValue({
+    faseId: 'fase-1',
+    criterios: ['PONTOS', 'VITORIAS', 'ORDEM_INSCRICAO'],
+  }),
+  encerrarCampeonato: vi.fn().mockResolvedValue({
+    id: '1',
+    status: 'ENCERRADO',
+    encerradoEm: '2026-10-01T12:00:00.000Z',
   }),
   listarOrganizadores: vi.fn().mockResolvedValue({
     itens: [],
@@ -68,7 +98,27 @@ const api = vi.hoisted(() => ({
   removerOrganizador: vi.fn().mockResolvedValue({ status: 'ENCERRADO' }),
 }));
 
+const municipiosApi = vi.hoisted(() => ({
+  listarMunicipios: vi.fn().mockResolvedValue({
+    itens: [
+      {
+        id: 'municipio-1',
+        nome: 'Franca',
+        uf: 'SP',
+        codigoIbge: '3516200',
+      },
+    ],
+    pagina: 1,
+    tamanho: 100,
+    totalItens: 1,
+    totalPaginas: 1,
+  }),
+}));
+
 vi.mock('@/contexts/campeonatos-api', () => ({ useCampeonatosApi: () => api }));
+vi.mock('@/contexts/municipios-api', () => ({
+  useMunicipiosApi: () => municipiosApi,
+}));
 vi.mock('@/hooks/use-sessao', () => ({
   useSessao: () => ({
     hydrated: true,
@@ -144,18 +194,76 @@ describe('workspace administrativo recuperável', () => {
     );
   });
 
-  it('mantém o Regulamento fail-closed sem projeção integral de leitura', async () => {
+  it('permite configurar o Regulamento e critérios de desempate no modo integrado', async () => {
     render(
       <TelaVisaoGeralCampeonato campeonatoId="1" secaoAtiva="regulamento" />,
     );
     expect(
       await screen.findByRole('heading', { name: 'Regulamento' }),
     ).toBeVisible();
-    expect(screen.getByLabelText('Texto do regulamento')).toBeDisabled();
-    expect(screen.getByText(/versão integral salva/i)).toBeVisible();
     expect(
-      screen.queryByRole('button', { name: 'Salvar regulamento' }),
-    ).toBeNull();
+      screen.getByText(/substitui integralmente o regulamento/i),
+    ).toBeVisible();
+
+    fireEvent.change(screen.getByLabelText('Texto do regulamento'), {
+      target: { value: 'Regulamento oficial atualizado da copa.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar regulamento' }));
+    await waitFor(() =>
+      expect(api.configurarRegulamento).toHaveBeenCalledWith('1', 'token', {
+        regulamentoTexto: 'Regulamento oficial atualizado da copa.',
+        limiteAtletasPorTime: 20,
+        permiteWo: true,
+        placarWoMandante: 3,
+        placarWoVisitante: 0,
+        criterioBye: 'ORDEM_INSCRICAO',
+      }),
+    );
+
+    expect(
+      await screen.findByRole('heading', { name: 'Critérios de desempate' }),
+    ).toBeVisible();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Salvar critérios de desempate' }),
+    );
+    await waitFor(() =>
+      expect(api.configurarCriteriosDesempate).toHaveBeenCalledWith(
+        '1',
+        'fase-1',
+        'token',
+        [
+          'PONTOS',
+          'VITORIAS',
+          'SALDO_GOLS',
+          'GOLS_PRO',
+          'CONFRONTO_DIRETO',
+          'ORDEM_INSCRICAO',
+        ],
+      ),
+    );
+  });
+
+  it('expõe encerramento com confirmação quando responsável e campeonato em andamento', async () => {
+    api.consultarAdministracao.mockResolvedValueOnce({
+      ...(await api.consultarAdministracao()),
+      status: 'EM_ANDAMENTO',
+      operacoesPermitidas: ['ATUALIZAR'],
+    });
+    render(<TelaVisaoGeralCampeonato campeonatoId="1" secaoAtiva="geral" />);
+
+    const botao = await screen.findByRole('button', {
+      name: 'Encerrar campeonato',
+    });
+    expect(botao).toBeDisabled();
+    fireEvent.click(
+      screen.getByLabelText(/confirmo o encerramento definitivo/i),
+    );
+    expect(botao).not.toBeDisabled();
+    fireEvent.click(botao);
+
+    await waitFor(() =>
+      expect(api.encerrarCampeonato).toHaveBeenCalledWith('1', 'token'),
+    );
   });
 
   it('mostra o nome do município em vez do identificador técnico', async () => {

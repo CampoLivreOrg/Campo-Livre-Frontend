@@ -7,10 +7,12 @@ const listarMeusConvites = vi.fn();
 const listarMeusTimes = vi.fn();
 const listarTimes = vi.fn();
 const listarConvitesRecebidosComoCapitao = vi.fn();
+const listarConvitesRecebidosTime = vi.fn();
 const responderConviteCampeonato = vi.fn();
 const timesApi = { listarMeusConvites, listarMeusTimes, listarTimes };
 const campeonatosApi = {
   listarConvitesRecebidosComoCapitao,
+  listarConvitesRecebidosTime,
   responderConviteCampeonato,
 };
 const executarAutenticado = vi.fn(
@@ -177,5 +179,60 @@ describe('TelaBuscarTimes integrada ao service boundary', () => {
       pagina: 1,
       tamanho: 20,
     });
+  });
+
+  it('lista convites de campeonato recebidos por times do capitão no modo integrado', async () => {
+    const originalPrototipo = sessao.session.prototipo;
+    sessao.session.prototipo = false;
+    listarMeusTimes.mockResolvedValue({
+      itens: [
+        {
+          membroId: 'membro-capitao',
+          funcao: 'CAPITAO',
+          statusMembro: 'ATIVO',
+          entrouEm: '2026-01-01T00:00:00.000Z',
+          time: {
+            id: 'time-cap-1',
+            nome: 'Atlético Francano',
+            sigla: 'AFR',
+            escudoUrl: null,
+            status: 'ATIVO',
+          },
+        },
+      ],
+      pagina: 1,
+      tamanho: 100,
+      totalItens: 1,
+      totalPaginas: 1,
+    });
+    listarConvitesRecebidosTime.mockResolvedValue({
+      itens: [
+        {
+          conviteId: 'conv-camp-1',
+          campeonatoId: 'camp-1',
+          campeonatoNome: 'Torneio de Verão',
+          status: 'PENDENTE',
+          expiraEm: '2026-11-10T12:00:00.000Z',
+        },
+      ],
+      pagina: 1,
+      tamanho: 20,
+      totalItens: 1,
+      totalPaginas: 1,
+    });
+
+    try {
+      render(<TelaBuscarTimes />);
+
+      expect(await screen.findByText('Torneio de Verão')).toBeVisible();
+      expect(listarConvitesRecebidosTime).toHaveBeenCalledWith(
+        'time-cap-1',
+        'access-em-memoria',
+        1,
+        20,
+      );
+    } finally {
+      sessao.session.prototipo = originalPrototipo;
+    }
   });
 });

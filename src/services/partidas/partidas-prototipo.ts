@@ -10,9 +10,10 @@ import {
   partidasPublicasMock,
   timesPublicosMock,
 } from '@/mocks/publico/dados-publicos';
+import type { ResultadoBlob } from '@/services/api/cliente-api';
+import type { OpcoesConsulta } from '@/services/api/opcoes-consulta';
 import type { PartidasApi } from '@/services/partidas/partidas-api';
 import { PartidasChaveamentoPrototipo } from '@/services/prototipo/partidas-chaveamento-prototipo';
-import type { OpcoesConsulta } from '@/services/api/opcoes-consulta';
 import { listarArtilhariaPublica } from '@/services/publico/catalogo-publico.mock';
 import type {
   AdiamentoPartidaInput,
@@ -22,12 +23,18 @@ import type {
   ClassificacaoCampeonato,
   DetalheAdministrativoPartida,
   DetalhePublicoPartida,
+  EscalacaoPartida,
+  EscalacaoSalva,
+  EstatisticasJogador,
   FiltrosAgendaPartidas,
+  FiltrosEstatisticasJogador,
   PaginaAgendaPartidas,
   PaginaArtilharia,
   PartidaAdiada,
   PartidaCancelada,
   RegistroWo,
+  SalvarEscalacaoInput,
+  StatusPdfSumula,
   SumulaCompletaPrototipo,
   WoRegistrado,
 } from '@/types/api/partidas';
@@ -953,5 +960,124 @@ export class PartidasPrototipo implements PartidasApi {
     });
     this.resultadosWo.set(partidaId, response);
     return response;
+  }
+
+  private readonly escalacoesSalvas = new Map<string, EscalacaoPartida>();
+
+  async consultarEscalacao(
+    partidaId: string,
+    timeCampeonatoId: string,
+    accessToken?: string,
+  ): Promise<EscalacaoPartida> {
+    if (accessToken && !this.autenticar(accessToken)) {
+      throw new Error('NAO_AUTENTICADO');
+    }
+    const chave = `${partidaId}:${timeCampeonatoId}`;
+    const salva = this.escalacoesSalvas.get(chave);
+    if (!salva) throw new Error('ESCALACAO_NAO_ENCONTRADA');
+    return structuredClone(salva);
+  }
+
+  async salvarEscalacao(
+    partidaId: string,
+    timeCampeonatoId: string,
+    accessToken: string,
+    input: SalvarEscalacaoInput,
+  ): Promise<EscalacaoSalva> {
+    const contaId = this.autenticar(accessToken);
+    if (!contaId) throw new Error('NAO_AUTENTICADO');
+    const chave = `${partidaId}:${timeCampeonatoId}`;
+    const anterior = this.escalacoesSalvas.get(chave);
+    const versao = (anterior?.versao ?? 0) + 1;
+    const atualizadaEm = agora();
+    const atletas = input.atletas.map((atleta, indice) => ({
+      atletaCampeonatoId: atleta.atletaCampeonatoId,
+      nomeUsuario: `atleta${indice + 1}`,
+      nomeExibicao: `Atleta ${indice + 1}`,
+      situacao: atleta.situacao,
+      posicaoUsada: atleta.posicaoUsada,
+      numeroCamisa: atleta.numeroCamisa ?? null,
+      ordem: atleta.ordem ?? indice + 1,
+    }));
+    this.escalacoesSalvas.set(chave, {
+      partidaId,
+      timeCampeonatoId,
+      visibilidade: 'PRIVADA',
+      bloqueada: false,
+      atletas,
+      versao,
+      atualizadaEm,
+    });
+    return {
+      partidaId,
+      timeCampeonatoId,
+      estado: 'RASCUNHO',
+      bloqueada: false,
+      atletas,
+      versao,
+      atualizadaEm,
+    };
+  }
+
+  async consultarStatusPdfSumula(
+    partidaId: string,
+    accessToken: string,
+    _exigirDisponivel?: boolean,
+  ): Promise<StatusPdfSumula> {
+    if (!this.autenticar(accessToken)) {
+      throw new Error('NAO_AUTENTICADO');
+    }
+    return {
+      partidaId,
+      sumulaId: `sumula-${partidaId}`,
+      status: 'GERADO',
+      tentativas: 1,
+      geradoEm: agora(),
+      podeBaixar: true,
+    };
+  }
+
+  async baixarPdfSumula(
+    partidaId: string,
+    accessToken: string,
+  ): Promise<ResultadoBlob> {
+    if (!this.autenticar(accessToken)) {
+      throw new Error('NAO_AUTENTICADO');
+    }
+    return {
+      blob: new Blob([`%PDF-1.4\n% Sumula ${partidaId}`], {
+        type: 'application/pdf',
+      }),
+      filename: `sumula-${partidaId}.pdf`,
+    };
+  }
+
+  async consultarEstatisticasJogador(
+    nomeUsuario: string,
+    filtros?: FiltrosEstatisticasJogador,
+  ): Promise<EstatisticasJogador> {
+    return {
+      jogador: {
+        nome: nomeUsuario,
+        nomeUsuario,
+        anonimo: false,
+      },
+      recorte: {
+        campeonatoId: filtros?.campeonatoId ?? null,
+        inicioDe: filtros?.inicioDe ?? null,
+        inicioAte: filtros?.inicioAte ?? null,
+      },
+      estatisticas: {
+        jogosRelacionados: 0,
+        titularidades: 0,
+        entradasReserva: 0,
+        gols: 0,
+        cartoesAmarelos: 0,
+        cartoesVermelhos: 0,
+        defesasNormais: 0,
+        penaltisDefendidos: 0,
+      },
+      atualizadoEm: agora(),
+    };
   }
 }

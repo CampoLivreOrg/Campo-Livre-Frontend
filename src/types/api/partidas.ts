@@ -38,6 +38,67 @@ export type EscalacaoPartida = {
   atualizadaEm: string;
 };
 
+export type AtletaEscalacaoInput = {
+  atletaCampeonatoId: string;
+  situacao: 'TITULAR' | 'RESERVA';
+  posicaoUsada: PosicaoEscalacaoCanonica;
+  numeroCamisa?: number | null;
+  ordem?: number | null;
+};
+
+export type SalvarEscalacaoInput = {
+  atletas: AtletaEscalacaoInput[];
+};
+
+export type EscalacaoSalva = {
+  partidaId: string;
+  timeCampeonatoId: string;
+  estado: 'RASCUNHO';
+  bloqueada: boolean;
+  atletas: EscalacaoPartida['atletas'];
+  versao: number;
+  atualizadaEm: string;
+};
+
+export type StatusPdfSumula = {
+  partidaId: string;
+  sumulaId: string;
+  status: 'PENDENTE' | 'GERADO' | 'FALHOU';
+  tentativas: number;
+  geradoEm: string | null;
+  podeBaixar: boolean;
+};
+
+export type FiltrosEstatisticasJogador = {
+  campeonatoId?: string;
+  inicioDe?: string;
+  inicioAte?: string;
+};
+
+export type EstatisticasJogador = {
+  jogador: {
+    nome: string;
+    nomeUsuario: string | null;
+    anonimo: boolean;
+  };
+  recorte: {
+    campeonatoId: string | null;
+    inicioDe: string | null;
+    inicioAte: string | null;
+  };
+  estatisticas: {
+    jogosRelacionados: number;
+    titularidades: number;
+    entradasReserva: number;
+    gols: number;
+    cartoesAmarelos: number;
+    cartoesVermelhos: number;
+    defesasNormais: number;
+    penaltisDefendidos: number;
+  };
+  atualizadoEm: string;
+};
+
 export type PeriodoEventoSumula =
   | 'PRIMEIRO_TEMPO'
   | 'SEGUNDO_TEMPO'

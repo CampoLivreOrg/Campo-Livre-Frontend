@@ -10,7 +10,6 @@ import {
   type OpcoesEstruturaCampeonato,
 } from '@/services/campeonatos/estrutura-campeonato';
 import type {
-  ConfrontoManual,
   DetalheAdministrativoCampeonato,
   DistribuicaoCampeonato,
   EstruturaMaterializadaCampeonato,
@@ -34,51 +33,6 @@ function formatoCanonico(formato: string): FormatoCampeonato {
   return formato === 'GRUPOS_MATA_MATA'
     ? 'GRUPOS_E_MATA_MATA'
     : (formato as FormatoCampeonato);
-}
-
-export function criarConfrontosManuais(
-  timeIds: string[],
-  faseId: string,
-): ConfrontoManual[] {
-  if (timeIds.length < 2) return [];
-  const tamanhoChave = 2 ** Math.ceil(Math.log2(timeIds.length));
-  const times: Array<string | null> = [
-    ...timeIds,
-    ...Array.from({ length: tamanhoChave - timeIds.length }, () => null),
-  ];
-  const quantidadeRodadas = Math.log2(tamanhoChave);
-  const chavesPorRodada = Array.from(
-    { length: quantidadeRodadas },
-    (_, indice) =>
-      Array.from(
-        { length: tamanhoChave / 2 ** (indice + 1) },
-        (_item, posicao) => `manual-${indice + 1}-${posicao + 1}`,
-      ),
-  );
-
-  return chavesPorRodada.flatMap((chaves, indiceRodada) =>
-    chaves.map((chaveLocal, indice) => {
-      const rodada = indiceRodada + 1;
-      const timeAId = rodada === 1 ? (times[indice] ?? null) : null;
-      const timeBId =
-        rodada === 1 ? (times[tamanhoChave - 1 - indice] ?? null) : null;
-      const destino =
-        chavesPorRodada[indiceRodada + 1]?.[Math.floor(indice / 2)] ?? null;
-      const bye = rodada === 1 && Boolean(timeAId) !== Boolean(timeBId);
-      return {
-        chaveLocal,
-        faseId,
-        rodada,
-        ordem: indice + 1,
-        tipo: bye ? ('BYE' as const) : ('NORMAL' as const),
-        timeAId,
-        timeBId,
-        confrontoDestinoChaveLocal: destino,
-        posicaoDestino: destino ? (indice % 2 === 0 ? 'A' : 'B') : null,
-        criterioByeAplicado: bye ? ('SEMENTE' as const) : null,
-      };
-    }),
-  );
 }
 
 export function TelaChaveamento({
@@ -732,14 +686,7 @@ export function TelaChaveamento({
                       campeonatoId,
                       accessToken,
                       modo,
-                      modo === 'MANUAL'
-                        ? criarConfrontosManuais(
-                            ordemManual,
-                            fasesPersistidas?.fases.find(
-                              (fase) => fase.tipo === 'MATA_MATA',
-                            )?.faseId ?? `${campeonatoId}-fase-1`,
-                          )
-                        : [],
+                      modo === 'MANUAL' ? ordemManual : [],
                       chavesEtapas.current.mataMata,
                     );
                     if (identidadeSessaoAtual.current !== identidadeDaOperacao)

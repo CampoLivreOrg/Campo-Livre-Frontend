@@ -118,6 +118,8 @@ describe('projeções esportivas do campeonato', () => {
     expect(consultarClassificacao).toHaveBeenCalledWith(
       'campeonato-1',
       'fase-1',
+      undefined,
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
     expect(listarAgenda).toHaveBeenCalledWith(
       { campeonatoId: 'campeonato-1', pagina: 1, tamanho: 20 },

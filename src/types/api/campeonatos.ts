@@ -136,6 +136,55 @@ export type ConviteCampeonatoRecebidoPrototipo = {
   acoesPermitidas: Array<'ACEITAR' | 'RECUSAR'>;
 };
 
+export type ConviteCampeonatoRecebidoTime = {
+  conviteId: string;
+  campeonatoId: string;
+  campeonatoNome: string;
+  status: 'PENDENTE' | 'ACEITO' | 'RECUSADO' | 'CANCELADO' | 'EXPIRADO';
+  expiraEm: string;
+};
+
+export type AceiteConviteCampeonato = {
+  campeonatoId: string;
+  timeId: string;
+  statusParticipacao: 'ATIVO';
+  ordemInscricao: number;
+};
+
+export type RecusaConviteCampeonato = {
+  conviteId: string;
+  status: 'RECUSADO';
+  respondidoEm: string;
+};
+
+export type ComposicaoElencoCampeonato = {
+  timeId: string;
+  atletasAtivos: number;
+  pendencias: string[];
+};
+
+export type RetiradaTimeCampeonato = {
+  campeonatoId: string;
+  timeId: string;
+  statusParticipacao: 'INATIVO';
+  retiradoEm: string;
+};
+
+export type HistoricoCampeonato = {
+  campeonatoId: string;
+  status: 'ENCERRADO' | 'CANCELADO';
+  participantes: Array<{ timeId: string; nome: string }>;
+  resultadosDerivados: boolean;
+};
+
+export type ResultadoMaterializacaoMataMata = {
+  campeonatoId: string;
+  modo: 'AUTOMATICA' | 'MANUAL';
+  confrontosCriados: number;
+  partidasCriadas?: number;
+  estruturaGeradaEm: string;
+};
+
 export type ElencoContextualCampeonato = {
   campeonatoId: string;
   time: {

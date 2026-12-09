@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 
 import { CabecalhoPagina } from '@/components/layout/cabecalho-pagina';
@@ -11,7 +12,10 @@ import { useModoAplicacao } from '@/contexts/modo-aplicacao';
 import { useTimesApi } from '@/contexts/times-api';
 import { useSessao } from '@/hooks/use-sessao';
 import { ConteudoMeusTimes } from '@/screens/atleta/meus-times';
-import type { ConviteCampeonatoRecebidoPrototipo } from '@/types/api/campeonatos';
+import type {
+  ConviteCampeonatoRecebidoPrototipo,
+  ConviteCampeonatoRecebidoTime,
+} from '@/types/api/campeonatos';
 import type { PaginaConvitesTime, PaginaTimes } from '@/types/api/times';
 
 function formatarValidade(valor: string): string {
@@ -266,6 +270,156 @@ function ConvitesCampeonatoPrototipo() {
   );
 }
 
+const rotuloStatusConviteCampeonato: Record<
+  ConviteCampeonatoRecebidoTime['status'],
+  string
+> = {
+  PENDENTE: 'Pendente',
+  ACEITO: 'Aceito',
+  RECUSADO: 'Recusado',
+  CANCELADO: 'Cancelado',
+  EXPIRADO: 'Expirado',
+};
+
+function ConvitesCampeonatoIntegrado() {
+  const timesApi = useTimesApi();
+  const campeonatosApi = useCampeonatosApi();
+  const { executarAutenticado } = useSessao();
+  const router = useRouter();
+  const [itens, setItens] = useState<
+    Array<{
+      timeId: string;
+      timeNome: string;
+      convite: ConviteCampeonatoRecebidoTime;
+    }>
+  >([]);
+  const [ehCapitao, setEhCapitao] = useState(false);
+  const [carregando, setCarregando] = useState(true);
+  const [erro, setErro] = useState('');
+  const [tokenManual, setTokenManual] = useState('');
+
+  useEffect(() => {
+    let ativo = true;
+    void executarAutenticado(async (accessToken) => {
+      const vinculos = await timesApi.listarMeusTimes(accessToken, 1, 100);
+      const timesCapitao = vinculos.itens.filter(
+        (vinculo) =>
+          vinculo.funcao === 'CAPITAO' && vinculo.time.status === 'ATIVO',
+      );
+      if (timesCapitao.length === 0) {
+        return { ehCapitao: false, lista: [] };
+      }
+      const respostas = await Promise.all(
+        timesCapitao.map(async (vinculo) => {
+          const pagina = await campeonatosApi.listarConvitesRecebidosTime(
+            vinculo.time.id,
+            accessToken,
+            1,
+            20,
+          );
+          return pagina.itens.map((convite) => ({
+            timeId: vinculo.time.id,
+            timeNome: vinculo.time.nome,
+            convite,
+          }));
+        }),
+      );
+      return { ehCapitao: true, lista: respostas.flat() };
+    }).then(
+      ({ ehCapitao: capitao, lista }) => {
+        if (!ativo) return;
+        setEhCapitao(capitao);
+        setItens(lista);
+        setCarregando(false);
+      },
+      () => {
+        if (!ativo) return;
+        setErro('Não foi possível carregar os convites de campeonatos.');
+        setCarregando(false);
+      },
+    );
+    return () => {
+      ativo = false;
+    };
+  }, [campeonatosApi, executarAutenticado, timesApi]);
+
+  if (!carregando && !ehCapitao && !erro) return null;
+
+  function abrirConvitePorToken(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const tokenLimpo = tokenManual.trim();
+    if (!tokenLimpo) return;
+    router.push(`/convites-campeonato/${encodeURIComponent(tokenLimpo)}`);
+  }
+
+  return (
+    <Secao title="Convites para campeonatos" className="mt-10">
+      {carregando ? (
+        <p role="status">Carregando convites de campeonatos...</p>
+      ) : null}
+      {erro ? (
+        <p role="alert" className="text-sm text-danger">
+          {erro}
+        </p>
+      ) : null}
+      {!carregando && !erro && itens.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          Nenhum convite de campeonato recebido pelos times que você capitaneia.
+        </p>
+      ) : null}
+      {itens.map(({ timeNome, convite }) => (
+        <article
+          key={convite.conviteId}
+          className="border-l-2 border-green-mid bg-card py-3 pl-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-display text-lg font-semibold">
+              {convite.campeonatoNome}
+            </h3>
+            <span className="text-xs font-semibold text-green-dark uppercase">
+              {rotuloStatusConviteCampeonato[convite.status]}
+            </span>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            {timeNome} · válido até {formatarValidade(convite.expiraEm)}
+          </p>
+          {convite.status === 'PENDENTE' ? (
+            <p className="mt-2 border-l-2 border-accent pl-3 text-sm text-muted-foreground">
+              Abra o link único recebido por e-mail ou informe o token abaixo
+              para aceitar ou recusar este convite.
+            </p>
+          ) : null}
+        </article>
+      ))}
+      {!carregando && ehCapitao ? (
+        <form
+          onSubmit={abrirConvitePorToken}
+          className="mt-4 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row"
+        >
+          <label className="flex-1 text-sm font-medium">
+            Responder convite de campeonato por token
+            <input
+              aria-label="Token do convite de campeonato"
+              className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 text-base"
+              value={tokenManual}
+              onChange={(event) => setTokenManual(event.target.value)}
+              placeholder="Cole o token recebido no convite"
+            />
+          </label>
+          <Button
+            className="sm:self-end"
+            type="submit"
+            variant="campoOutline"
+            disabled={!tokenManual.trim()}
+          >
+            Abrir convite
+          </Button>
+        </form>
+      ) : null}
+    </Secao>
+  );
+}
+
 export function TelaBuscarTimes() {
   const api = useTimesApi();
   const modo = useModoAplicacao();
@@ -320,7 +474,9 @@ export function TelaBuscarTimes() {
 
       {session?.prototipo || modo === 'hibrido' ? (
         <ConvitesCampeonatoPrototipo />
-      ) : null}
+      ) : (
+        <ConvitesCampeonatoIntegrado />
+      )}
 
       <Secao title="Encontrar times" className="mt-10">
         <form

@@ -1,8 +1,29 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ProvedorMonetizacaoApi } from '@/layouts/provedores-aplicacao';
 import { TelaInicioOrganizador } from '@/screens/organizador/inicio';
 import { TelaPerfilOrganizador } from '@/screens/organizador/perfil';
+import type { MonetizacaoApi } from '@/services/monetizacao/monetizacao-api';
+
+const monetizacaoApiMock: MonetizacaoApi = {
+  consultarSituacaoComercial: vi.fn().mockResolvedValue({
+    beneficioPrimeiroCampeonato: {
+      estado: 'DISPONIVEL',
+      campeonatoId: null,
+      consumidoEm: null,
+    },
+    campeonatos: [],
+  }),
+  iniciarPagamentoCampeonato: vi.fn(),
+  listarMeusPagamentos: vi.fn().mockResolvedValue({
+    itens: [],
+    pagina: 1,
+    tamanho: 10,
+    totalItens: 0,
+    totalPaginas: 1,
+  }),
+};
 
 const listarCampeonatosAdministrados = vi.fn().mockResolvedValue({
   itens: [
@@ -58,8 +79,13 @@ describe('projeções do organizador', () => {
   });
 
   it.each([
-    ['início', <TelaInicioOrganizador />],
-    ['perfil', <TelaPerfilOrganizador />],
+    ['início', <TelaInicioOrganizador key="inicio" />],
+    [
+      'perfil',
+      <ProvedorMonetizacaoApi key="perfil" api={monetizacaoApiMock}>
+        <TelaPerfilOrganizador />
+      </ProvedorMonetizacaoApi>,
+    ],
   ])('recupera Campeonatos administrados no %s', async (_, tela) => {
     render(tela);
     expect(await screen.findByText('Copa da Conta')).toBeVisible();

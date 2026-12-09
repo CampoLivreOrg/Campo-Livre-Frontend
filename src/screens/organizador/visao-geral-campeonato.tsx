@@ -4,13 +4,16 @@ import Link from 'next/link';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { useCampeonatosApi } from '@/contexts/campeonatos-api';
-import { useModoAplicacao } from '@/contexts/modo-aplicacao';
+import { useMunicipiosApi } from '@/contexts/municipios-api';
 import { useSessao } from '@/hooks/use-sessao';
 import { TelaChaveamento } from '@/screens/organizador/chaveamento';
 import { TelaGerenciarPartidas } from '@/screens/organizador/gerenciar-partidas';
 import { TelaGerenciarTimes } from '@/screens/organizador/gerenciar-times';
 import type {
+  ConfiguracaoRegulamento,
+  CriterioDesempate,
   DetalheAdministrativoCampeonato,
+  FasesPersistidasCampeonato,
   OrganizadorCampeonato,
   UsuarioElegivelOrganizador,
 } from '@/types/api/campeonatos';
@@ -53,12 +56,19 @@ const formatoLabel: Record<DetalheAdministrativoCampeonato['formato'], string> =
     GRUPOS_E_MATA_MATA: 'Grupos e mata-mata',
   };
 
-const municipiosConhecidos: Record<string, string> = {
-  '00000000-0000-4000-8000-000000000001': 'Franca/SP',
-  '00000000-0000-4000-8000-000000000002': 'Batatais/SP',
-  'municipio-1': 'Franca/SP',
-  'municipio-franca': 'Franca/SP',
+const rotulosCriterioDesempate: Record<CriterioDesempate, string> = {
+  PONTOS: 'Pontos',
+  VITORIAS: 'Vitórias',
+  SALDO_GOLS: 'Saldo de gols',
+  GOLS_PRO: 'Gols pró',
+  CONFRONTO_DIRETO: 'Confronto direto',
+  ORDEM_INSCRICAO: 'Ordem de inscrição (fixo por último)',
 };
+
+const criteriosConfiguraveisPadrao: Exclude<
+  CriterioDesempate,
+  'ORDEM_INSCRICAO'
+>[] = ['PONTOS', 'VITORIAS', 'SALDO_GOLS', 'GOLS_PRO', 'CONFRONTO_DIRETO'];
 
 const TAMANHO_PAGINA = 100;
 
@@ -69,11 +79,25 @@ export function TelaVisaoGeralCampeonato({
   campeonatoId: string;
   secaoAtiva?: SecaoCampeonato;
 }) {
-  const modo = useModoAplicacao();
   const { hydrated, session, executarAutenticado } = useSessao();
   const api = useCampeonatosApi();
+  const municipiosApi = useMunicipiosApi();
   const [campeonato, setCampeonato] =
     useState<DetalheAdministrativoCampeonato | null>(null);
+  const [municipiosPorId, setMunicipiosPorId] = useState<
+    Record<string, string>
+  >({});
+  const [fasesPersistidas, setFasesPersistidas] = useState<
+    FasesPersistidasCampeonato['fases']
+  >([]);
+  const [faseDesempateId, setFaseDesempateId] = useState('');
+  const [criteriosOrdenados, setCriteriosOrdenados] = useState<
+    Array<Exclude<CriterioDesempate, 'ORDEM_INSCRICAO'>>
+  >(criteriosConfiguraveisPadrao);
+  const [criteriosAtivos, setCriteriosAtivos] = useState<
+    Set<Exclude<CriterioDesempate, 'ORDEM_INSCRICAO'>>
+  >(() => new Set(criteriosConfiguraveisPadrao));
+  const [salvandoCriterios, setSalvandoCriterios] = useState(false);
   const [organizadores, setOrganizadores] = useState<OrganizadorCampeonato[]>(
     [],
   );
@@ -87,8 +111,16 @@ export function TelaVisaoGeralCampeonato({
   const [erro, setErro] = useState('');
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
+  const [confirmacaoEncerramento, setConfirmacaoEncerramento] = useState(false);
+  const [encerrando, setEncerrando] = useState(false);
   const [motivoCancelamento, setMotivoCancelamento] = useState('');
   const [regulamento, setRegulamento] = useState('');
+  const [limiteAtletas, setLimiteAtletas] = useState(25);
+  const [permiteWo, setPermiteWo] = useState(true);
+  const [placarWoMandante, setPlacarWoMandante] = useState(3);
+  const [placarWoVisitante, setPlacarWoVisitante] = useState(0);
+  const [criterioBye, setCriterioBye] =
+    useState<ConfiguracaoRegulamento['criterioBye']>('ORDEM_INSCRICAO');
   const chaveFinalizacao = useRef<string | null>(null);
   const identidadeSessao = `${campeonatoId}:${session?.sessionId ?? ''}:${session?.account.id ?? ''}`;
   const identidadeSessaoAtual = useRef(identidadeSessao);
@@ -105,6 +137,7 @@ export function TelaVisaoGeralCampeonato({
     setNome(detalhe.nome);
     setInicio(detalhe.inicioPrevistoEm);
     setRegulamento(detalhe.regulamentoTexto ?? '');
+    setLimiteAtletas(detalhe.configuracao.limiteAtletasPorTime ?? 25);
     return detalhe;
   }
 
@@ -176,14 +209,48 @@ export function TelaVisaoGeralCampeonato({
           })
         : Promise.resolve(null);
 
-    Promise.all([detalhePromise, equipePromise])
-      .then(([detalhe, equipe]) => {
+    const municipiosPromise = municipiosApi
+      .listarMunicipios({ pagina: 1, tamanho: 100 })
+      .then((pagina) => {
+        const mapa: Record<string, string> = {};
+        for (const item of pagina.itens) {
+          mapa[item.id] = `${item.nome}/${item.uf}`;
+        }
+        return mapa;
+      })
+      .catch(() => ({}) as Record<string, string>);
+
+    const fasesPromise =
+      secaoAtiva === 'regulamento' && typeof api.consultarFases === 'function'
+        ? executarAutenticado((token) =>
+            api.consultarFases(campeonatoId, token),
+          )
+            .then((resultado) => resultado.fases)
+            .catch(() => [] as FasesPersistidasCampeonato['fases'])
+        : Promise.resolve(null);
+
+    Promise.all([
+      detalhePromise,
+      equipePromise,
+      municipiosPromise,
+      fasesPromise,
+    ])
+      .then(([detalhe, equipe, mapaMunicipios, fases]) => {
         if (!ativo) return;
         setCampeonato(detalhe);
         setNome(detalhe.nome);
         setInicio(detalhe.inicioPrevistoEm);
         setRegulamento(detalhe.regulamentoTexto ?? '');
+        setLimiteAtletas(detalhe.configuracao.limiteAtletasPorTime ?? 25);
+        setMunicipiosPorId(mapaMunicipios);
         if (equipe) setOrganizadores(equipe);
+        if (fases) {
+          setFasesPersistidas(fases);
+          const primeiraElegivel = fases.find(
+            (item) => item.tipo === 'PONTOS_CORRIDOS' || item.tipo === 'GRUPOS',
+          );
+          setFaseDesempateId(primeiraElegivel?.faseId ?? '');
+        }
       })
       .catch(() => {
         if (ativo)
@@ -229,8 +296,12 @@ export function TelaVisaoGeralCampeonato({
   const podeExecutarAcaoGeral = (operacao: string) =>
     pode(operacao) && campeonato.autoridade.permissoes.includes('EDITAR_DADOS');
   const podeConfigurarEstrutura =
-    pode('CONFIGURAR_ESTRUTURA') &&
-    campeonato.autoridade.permissoes.includes('CONFIGURAR_ESTRUTURA');
+    campeonato.status === 'EM_INSCRICOES' &&
+    campeonato.autoridade.permissoes.includes('CONFIGURAR_ESTRUTURA') &&
+    (responsavel || pode('CONFIGURAR_ESTRUTURA'));
+  const fasesComDesempate = fasesPersistidas.filter(
+    (fase) => fase.tipo === 'PONTOS_CORRIDOS' || fase.tipo === 'GRUPOS',
+  );
 
   return (
     <>
@@ -322,7 +393,7 @@ export function TelaVisaoGeralCampeonato({
               <Input
                 className="mt-2"
                 value={
-                  municipiosConhecidos[campeonato.municipioId] ??
+                  municipiosPorId[campeonato.municipioId] ??
                   'Município não identificado'
                 }
                 readOnly
@@ -488,6 +559,65 @@ export function TelaVisaoGeralCampeonato({
               ) : null}
             </div>
           </Card>
+          {responsavel && campeonato.status === 'EM_ANDAMENTO' ? (
+            <Card className="border-warning p-5">
+              <h3 className="font-display text-lg font-semibold">
+                Encerramento do campeonato
+              </h3>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Encerre o campeonato quando todas as partidas oficiais tiverem
+                sido concluídas. O histórico e os resultados finais permanecerão
+                públicos.
+              </p>
+              <label className="mt-4 flex items-center gap-2 text-sm font-medium">
+                <input
+                  type="checkbox"
+                  checked={confirmacaoEncerramento}
+                  onChange={(event) =>
+                    setConfirmacaoEncerramento(event.target.checked)
+                  }
+                />
+                Confirmo o encerramento definitivo deste campeonato.
+              </label>
+              <Button
+                className="mt-4"
+                variant="campo"
+                disabled={!confirmacaoEncerramento || encerrando}
+                onClick={async () => {
+                  const identidadeDaOperacao = identidadeSessao;
+                  setEncerrando(true);
+                  setFeedback('');
+                  try {
+                    await executarAutenticado((token) =>
+                      api.encerrarCampeonato(campeonatoId, token),
+                    );
+                    if (identidadeSessaoAtual.current !== identidadeDaOperacao)
+                      return;
+                    setConfirmacaoEncerramento(false);
+                    setFeedback('Campeonato encerrado.');
+                    try {
+                      await carregarDetalhe(identidadeDaOperacao);
+                    } catch {
+                      if (
+                        identidadeSessaoAtual.current === identidadeDaOperacao
+                      )
+                        setFeedback(
+                          'Campeonato encerrado, mas não foi possível atualizar a leitura.',
+                        );
+                    }
+                  } catch {
+                    if (identidadeSessaoAtual.current === identidadeDaOperacao)
+                      setFeedback('Não foi possível encerrar o Campeonato.');
+                  } finally {
+                    if (identidadeSessaoAtual.current === identidadeDaOperacao)
+                      setEncerrando(false);
+                  }
+                }}
+              >
+                {encerrando ? 'Encerrando...' : 'Encerrar campeonato'}
+              </Button>
+            </Card>
+          ) : null}
           {responsavel && podeExecutarAcaoGeral('CANCELAR') ? (
             <details>
               <summary className="cursor-pointer font-semibold">
@@ -545,72 +675,290 @@ export function TelaVisaoGeralCampeonato({
       ) : null}
 
       {secaoAtiva === 'regulamento' ? (
-        <section aria-labelledby="regulamento-campeonato" className="max-w-3xl">
-          <h2
-            id="regulamento-campeonato"
-            className="font-display text-2xl font-semibold"
-          >
-            Regulamento
-          </h2>
-          {!(session?.prototipo || modo === 'hibrido') ? (
-            <Card className="mt-4 border-warning p-5">
-              <h3 className="font-display text-lg font-semibold">
-                Edição temporariamente indisponível
-              </h3>
-              <p className="mt-2 text-sm text-muted-foreground">
-                O regulamento poderá ser alterado quando a API disponibilizar a
-                versão integral salva.
-              </p>
-            </Card>
-          ) : (
-            <p className="mt-2 text-sm text-muted-foreground">
-              Defina as regras gerais apresentadas aos participantes.
-            </p>
-          )}
-          <label className="mt-5 block text-sm font-semibold">
-            Texto do regulamento
-            <Textarea
-              aria-label="Texto do regulamento"
-              className="mt-2"
-              value={regulamento}
-              onChange={(event) => setRegulamento(event.target.value)}
-              disabled={
-                !(session?.prototipo || modo === 'hibrido') ||
-                !podeConfigurarEstrutura
-              }
-              placeholder="Ex.: formato dos jogos, duração e regras disciplinares"
-            />
-          </label>
-          {(session?.prototipo || modo === 'hibrido') &&
-          podeConfigurarEstrutura ? (
-            <Button
-              className="mt-5"
-              variant="campo"
-              disabled={salvando || !regulamento.trim()}
-              onClick={async () => {
-                setSalvando(true);
-                try {
-                  await executarAutenticado((token) =>
-                    api.configurarRegulamento(campeonatoId, token, {
-                      regulamentoTexto: regulamento.trim(),
-                      limiteAtletasPorTime:
-                        campeonato.configuracao.limiteAtletasPorTime ?? 20,
-                      permiteWo: true,
-                      placarWoMandante: 3,
-                      placarWoVisitante: 0,
-                      criterioBye: 'ORDEM_INSCRICAO',
-                    }),
-                  );
-                  setFeedback('Regulamento salvo.');
-                } catch {
-                  setFeedback('Não foi possível salvar o regulamento.');
-                } finally {
-                  setSalvando(false);
-                }
-              }}
+        <section
+          aria-labelledby="regulamento-campeonato"
+          className="max-w-3xl space-y-8"
+        >
+          <div>
+            <h2
+              id="regulamento-campeonato"
+              className="font-display text-2xl font-semibold"
             >
-              Salvar regulamento
-            </Button>
+              Regulamento
+            </h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Defina as regras gerais apresentadas aos participantes. O envio
+              atualiza e substitui integralmente o regulamento e os parâmetros
+              informados.
+            </p>
+            <label className="mt-5 block text-sm font-semibold">
+              Texto do regulamento
+              <Textarea
+                aria-label="Texto do regulamento"
+                className="mt-2"
+                value={regulamento}
+                onChange={(event) => setRegulamento(event.target.value)}
+                disabled={!podeConfigurarEstrutura}
+                placeholder="Ex.: formato dos jogos, duração e regras disciplinares"
+              />
+            </label>
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              <label className="text-sm font-semibold">
+                Limite de atletas por time
+                <Input
+                  type="number"
+                  min={7}
+                  max={99}
+                  className="mt-2"
+                  value={limiteAtletas}
+                  onChange={(event) =>
+                    setLimiteAtletas(Number(event.target.value))
+                  }
+                  disabled={!podeConfigurarEstrutura}
+                />
+              </label>
+              <label className="text-sm font-semibold">
+                Critério de bye (chave incompleta)
+                <select
+                  className="mt-2 h-10 w-full rounded-md border border-input bg-background px-3 font-normal"
+                  value={criterioBye}
+                  onChange={(event) =>
+                    setCriterioBye(
+                      event.target
+                        .value as ConfiguracaoRegulamento['criterioBye'],
+                    )
+                  }
+                  disabled={!podeConfigurarEstrutura}
+                >
+                  <option value="ORDEM_INSCRICAO">Ordem de inscrição</option>
+                  <option value="SORTEIO">Sorteio</option>
+                  <option value="SEMENTE">Semente</option>
+                </select>
+              </label>
+            </div>
+            <label className="mt-4 flex items-center gap-2 text-sm font-medium">
+              <input
+                type="checkbox"
+                checked={permiteWo}
+                onChange={(event) => setPermiteWo(event.target.checked)}
+                disabled={!podeConfigurarEstrutura}
+              />
+              Permitir encerramento por WO
+            </label>
+            {permiteWo ? (
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <label className="text-sm font-semibold">
+                  Placar WO (mandante vencedor)
+                  <Input
+                    type="number"
+                    min={0}
+                    max={99}
+                    className="mt-2"
+                    value={placarWoMandante}
+                    onChange={(event) =>
+                      setPlacarWoMandante(Number(event.target.value))
+                    }
+                    disabled={!podeConfigurarEstrutura}
+                  />
+                </label>
+                <label className="text-sm font-semibold">
+                  Placar WO (visitante perdedor)
+                  <Input
+                    type="number"
+                    min={0}
+                    max={99}
+                    className="mt-2"
+                    value={placarWoVisitante}
+                    onChange={(event) =>
+                      setPlacarWoVisitante(Number(event.target.value))
+                    }
+                    disabled={!podeConfigurarEstrutura}
+                  />
+                </label>
+              </div>
+            ) : null}
+            {podeConfigurarEstrutura ? (
+              <Button
+                className="mt-5"
+                variant="campo"
+                disabled={
+                  salvando ||
+                  !regulamento.trim() ||
+                  limiteAtletas < 7 ||
+                  limiteAtletas > 99 ||
+                  (permiteWo && placarWoMandante === placarWoVisitante)
+                }
+                onClick={async () => {
+                  const identidadeDaOperacao = identidadeSessao;
+                  setSalvando(true);
+                  setFeedback('');
+                  try {
+                    await executarAutenticado((token) =>
+                      api.configurarRegulamento(campeonatoId, token, {
+                        regulamentoTexto: regulamento.trim(),
+                        limiteAtletasPorTime: limiteAtletas,
+                        permiteWo,
+                        placarWoMandante: permiteWo ? placarWoMandante : null,
+                        placarWoVisitante: permiteWo ? placarWoVisitante : null,
+                        criterioBye,
+                      }),
+                    );
+                    if (identidadeSessaoAtual.current !== identidadeDaOperacao)
+                      return;
+                    setFeedback('Regulamento salvo.');
+                    try {
+                      await carregarDetalhe(identidadeDaOperacao);
+                    } catch {
+                      // leitura parcial após salvar regulamento
+                    }
+                  } catch {
+                    if (identidadeSessaoAtual.current === identidadeDaOperacao)
+                      setFeedback('Não foi possível salvar o regulamento.');
+                  } finally {
+                    if (identidadeSessaoAtual.current === identidadeDaOperacao)
+                      setSalvando(false);
+                  }
+                }}
+              >
+                Salvar regulamento
+              </Button>
+            ) : null}
+          </div>
+
+          {podeConfigurarEstrutura && fasesComDesempate.length > 0 ? (
+            <div className="border-t border-border pt-6">
+              <h3 className="font-display text-xl font-semibold">
+                Critérios de desempate
+              </h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Defina a ordem de desempate para fases classificatórias. A ordem
+                de inscrição permanece sempre como critério final.
+              </p>
+              {fasesComDesempate.length > 1 ? (
+                <label className="mt-4 block text-sm font-semibold">
+                  Fase classificatória
+                  <select
+                    className="mt-2 h-10 w-full rounded-md border border-input bg-background px-3 font-normal"
+                    value={faseDesempateId}
+                    onChange={(event) => setFaseDesempateId(event.target.value)}
+                  >
+                    {fasesComDesempate.map((fase) => (
+                      <option key={fase.faseId} value={fase.faseId}>
+                        Fase {fase.ordem} · {fase.nome}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+              <div className="mt-4 divide-y divide-border border-y border-border">
+                {criteriosOrdenados.map((criterio, indice) => {
+                  const ativo = criteriosAtivos.has(criterio);
+                  return (
+                    <div
+                      key={criterio}
+                      className="flex flex-wrap items-center justify-between gap-3 py-3"
+                    >
+                      <label className="flex items-center gap-2 text-sm font-medium">
+                        <input
+                          type="checkbox"
+                          checked={ativo}
+                          onChange={(event) => {
+                            setCriteriosAtivos((atual) => {
+                              const proximo = new Set(atual);
+                              if (event.target.checked) proximo.add(criterio);
+                              else proximo.delete(criterio);
+                              return proximo;
+                            });
+                          }}
+                        />
+                        {indice + 1}. {rotulosCriterioDesempate[criterio]}
+                      </label>
+                      <div className="flex gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="campoOutline"
+                          disabled={indice === 0}
+                          onClick={() =>
+                            setCriteriosOrdenados((atual) => {
+                              const proximo = [...atual];
+                              const [item] = proximo.splice(indice, 1);
+                              if (!item) return atual;
+                              proximo.splice(indice - 1, 0, item);
+                              return proximo;
+                            })
+                          }
+                        >
+                          Subir
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="campoOutline"
+                          disabled={indice === criteriosOrdenados.length - 1}
+                          onClick={() =>
+                            setCriteriosOrdenados((atual) => {
+                              const proximo = [...atual];
+                              const [item] = proximo.splice(indice, 1);
+                              if (!item) return atual;
+                              proximo.splice(indice + 1, 0, item);
+                              return proximo;
+                            })
+                          }
+                        >
+                          Descer
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+                <div className="flex items-center justify-between py-3 text-sm text-muted-foreground">
+                  <span>
+                    Último · {rotulosCriterioDesempate.ORDEM_INSCRICAO}
+                  </span>
+                </div>
+              </div>
+              <Button
+                className="mt-4"
+                variant="campo"
+                disabled={salvandoCriterios || !faseDesempateId}
+                onClick={async () => {
+                  const identidadeDaOperacao = identidadeSessao;
+                  const selecionados: CriterioDesempate[] = [
+                    ...criteriosOrdenados.filter((item) =>
+                      criteriosAtivos.has(item),
+                    ),
+                    'ORDEM_INSCRICAO',
+                  ];
+                  setSalvandoCriterios(true);
+                  setFeedback('');
+                  try {
+                    await executarAutenticado((token) =>
+                      api.configurarCriteriosDesempate(
+                        campeonatoId,
+                        faseDesempateId,
+                        token,
+                        selecionados,
+                      ),
+                    );
+                    if (identidadeSessaoAtual.current === identidadeDaOperacao)
+                      setFeedback('Critérios de desempate salvos.');
+                  } catch {
+                    if (identidadeSessaoAtual.current === identidadeDaOperacao)
+                      setFeedback(
+                        'Não foi possível salvar os critérios de desempate.',
+                      );
+                  } finally {
+                    if (identidadeSessaoAtual.current === identidadeDaOperacao)
+                      setSalvandoCriterios(false);
+                  }
+                }}
+              >
+                {salvandoCriterios
+                  ? 'Salvando critérios...'
+                  : 'Salvar critérios de desempate'}
+              </Button>
+            </div>
           ) : null}
         </section>
       ) : null}

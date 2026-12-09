@@ -1,3 +1,4 @@
+import type { ResultadoBlob } from '@/services/api/cliente-api';
 import type { OpcoesConsulta } from '@/services/api/opcoes-consulta';
 import type {
   AdiamentoPartidaInput,
@@ -8,13 +9,18 @@ import type {
   DetalheAdministrativoPartida,
   DetalhePublicoPartida,
   EscalacaoPartida,
+  EscalacaoSalva,
+  EstatisticasJogador,
   FiltrosAgendaPartidas,
+  FiltrosEstatisticasJogador,
   PaginaAgendaPartidas,
   PaginaArtilharia,
   PartidaAdiada,
   PartidaCancelada,
   RegistroWo,
   ResultadoPrototipoRegistrado,
+  SalvarEscalacaoInput,
+  StatusPdfSumula,
   SumulaCompletaPrototipo,
   SumulaDefinitivaInput,
   SumulaDefinitivaPublicada,
@@ -70,14 +76,33 @@ export interface PartidasApi {
   consultarEscalacao?(
     partidaId: string,
     timeCampeonatoId: string,
-    accessToken: string,
+    accessToken?: string,
   ): Promise<EscalacaoPartida>;
+  salvarEscalacao?(
+    partidaId: string,
+    timeCampeonatoId: string,
+    accessToken: string,
+    input: SalvarEscalacaoInput,
+  ): Promise<EscalacaoSalva>;
   publicarSumula?(
     partidaId: string,
     accessToken: string,
     input: SumulaDefinitivaInput,
     idempotencyKey: string,
   ): Promise<SumulaDefinitivaPublicada>;
+  consultarStatusPdfSumula?(
+    partidaId: string,
+    accessToken: string,
+    exigirDisponivel?: boolean,
+  ): Promise<StatusPdfSumula>;
+  baixarPdfSumula?(
+    partidaId: string,
+    accessToken: string,
+  ): Promise<ResultadoBlob>;
+  consultarEstatisticasJogador?(
+    nomeUsuario: string,
+    filtros?: FiltrosEstatisticasJogador,
+  ): Promise<EstatisticasJogador>;
   /** Persistência local da demonstração; o integrado usa publicarSumula. */
   registrarSumulaPrototipo?(
     partidaId: string,

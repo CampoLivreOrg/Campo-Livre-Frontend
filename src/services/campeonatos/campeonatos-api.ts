@@ -1,14 +1,16 @@
 import type {
+  AceiteConviteCampeonato,
   AtualizacaoCampeonato,
   CampeonatoAdministrado,
   CampeonatoConsultado,
   CampeonatoCriado,
   CampeonatoPublicoResumo,
-  ConfrontoManual,
+  ComposicaoElencoCampeonato,
   ConfiguracaoFase,
   ConfiguracaoRegulamento,
   ConviteCampeonatoEnviado,
   ConviteCampeonatoRecebidoPrototipo,
+  ConviteCampeonatoRecebidoTime,
   CriterioDesempate,
   CriacaoCampeonato,
   DetalheAdministrativoCampeonato,
@@ -18,12 +20,16 @@ import type {
   FasesPersistidasCampeonato,
   FiltrosCampeonatosPublicos,
   FormatoCampeonato,
+  HistoricoCampeonato,
   OrganizadorCampeonato,
   Pagina,
   PaginaTimesParticipantes,
   PartidaManual,
   PosicaoManual,
+  RecusaConviteCampeonato,
+  ResultadoMaterializacaoMataMata,
   ResultadoValidacaoCampeonato,
+  RetiradaTimeCampeonato,
   UsuarioElegivelOrganizador,
 } from '@/types/api/campeonatos';
 
@@ -155,6 +161,35 @@ export interface CampeonatosApi {
     tamanho?: number,
     status?: ConviteCampeonatoEnviado['status'],
   ): Promise<Pagina<ConviteCampeonatoEnviado>>;
+  listarConvitesRecebidosTime(
+    timeId: string,
+    accessToken: string,
+    pagina?: number,
+    tamanho?: number,
+    status?: ConviteCampeonatoRecebidoTime['status'],
+  ): Promise<Pagina<ConviteCampeonatoRecebidoTime>>;
+  aceitarConviteCampeonato(
+    token: string,
+    accessToken: string,
+  ): Promise<AceiteConviteCampeonato>;
+  recusarConviteCampeonato(
+    token: string,
+    accessToken: string,
+  ): Promise<RecusaConviteCampeonato>;
+  comporElencoCampeonato(
+    campeonatoId: string,
+    timeId: string,
+    accessToken: string,
+    membroTimeIds: string[],
+  ): Promise<ComposicaoElencoCampeonato>;
+  retirarTimeCampeonato(
+    campeonatoId: string,
+    timeId: string,
+    accessToken: string,
+  ): Promise<RetiradaTimeCampeonato>;
+  consultarHistoricoCampeonato(
+    campeonatoId: string,
+  ): Promise<HistoricoCampeonato>;
   listarConvitesRecebidosComoCapitao?(
     accessToken: string,
     pagina?: number,
@@ -172,7 +207,7 @@ export interface CampeonatosApi {
   consultarElencoContextual(
     campeonatoId: string,
     timeId: string,
-    accessToken: string,
+    accessToken?: string,
   ): Promise<ElencoContextualCampeonato>;
   selecionarEstruturaFases(
     campeonatoId: string,
@@ -223,12 +258,7 @@ export interface CampeonatosApi {
     campeonatoId: string,
     accessToken: string,
     modo: 'AUTOMATICA' | 'MANUAL',
-    confrontosManuais: ConfrontoManual[],
+    ordemTimes: string[],
     idempotencyKey: string,
-  ): Promise<{
-    campeonatoId: string;
-    modo: 'AUTOMATICA' | 'MANUAL';
-    confrontosCriados: number;
-    estruturaGeradaEm: string;
-  }>;
+  ): Promise<ResultadoMaterializacaoMataMata>;
 }

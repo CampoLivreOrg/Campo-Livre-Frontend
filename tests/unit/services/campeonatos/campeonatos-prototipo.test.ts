@@ -58,6 +58,16 @@ const posicoesDeTimes = (campeonatoId: string, timeIds: string[]) =>
     semente: indice + 1,
   }));
 
+async function confirmarDoisTimes(
+  api: CampeonatosPrototipo,
+  campeonatoId: string,
+) {
+  for (const timeId of ['1', '2']) {
+    const convite = await api.convidarTime(campeonatoId, timeId, 'token');
+    await api.aceitarConviteCampeonato(convite.conviteId, 'token');
+  }
+}
+
 describe('CampeonatosPrototipo', () => {
   it('entrega o convite ao capitão e confirma o time após o aceite', async () => {
     let contaAtiva = 'conta-prefeitura';
@@ -243,6 +253,7 @@ describe('CampeonatosPrototipo', () => {
       ]),
     );
 
+    await confirmarDoisTimes(api, criado.id);
     await api.finalizarInscricoes(criado.id, 'token', 'finalizar-inscricoes');
 
     await expect(api.consultarCampeonato(criado.id)).resolves.toMatchObject({
@@ -451,6 +462,7 @@ describe('CampeonatosPrototipo', () => {
       inputCampeonato('Copa válida'),
       'criar-valida',
     );
+    await confirmarDoisTimes(api, criado.id);
     const primeira = await api.finalizarInscricoes(
       criado.id,
       'token',
@@ -485,6 +497,7 @@ describe('CampeonatosPrototipo', () => {
     await expect(
       api.consultarAdministracao(criado.id, 'token'),
     ).resolves.toMatchObject({ formato: 'GRUPOS_E_MATA_MATA' });
+    await confirmarDoisTimes(api, criado.id);
     await api.finalizarInscricoes(criado.id, 'token', 'finalizar-hibrida');
     const posicoes = posicoesDeTimes(criado.id, ['1', '2', '3', '4']);
 
@@ -606,6 +619,7 @@ describe('CampeonatosPrototipo', () => {
         formato: 'PONTOS_CORRIDOS',
         fases: [{ ...fasePontos('Liga', 'PONTOS_CORRIDOS', 1), turnos }],
       });
+      await confirmarDoisTimes(api, criado.id);
       await api.finalizarInscricoes(criado.id, 'token', `finalizar-${turnos}`);
       await api.distribuirTimes(
         criado.id,
@@ -644,6 +658,7 @@ describe('CampeonatosPrototipo', () => {
       formato: 'MATA_MATA',
       fases: [faseMataMata('Eliminatórias', 1)],
     });
+    await confirmarDoisTimes(api, criado.id);
     await api.finalizarInscricoes(criado.id, 'token', 'finalizar-eliminatoria');
     await api.distribuirTimes(
       criado.id,
@@ -678,5 +693,85 @@ describe('CampeonatosPrototipo', () => {
       'B',
     ]);
     expect(final).toMatchObject({ timeAId: null, timeBId: null });
+  });
+
+  it('materializa mata-mata manual via ordemTimes e expõe convites recebidos, elenco, retirada e histórico', async () => {
+    const api = new CampeonatosPrototipo(() => 'mock-person-1');
+    const criado = await api.criarCampeonato(
+      'token',
+      { ...inputCampeonato('Copa manual'), formato: 'MATA_MATA' },
+      'criar-manual',
+    );
+    const convite = await api.convidarTime(criado.id, '1', 'token');
+    const recebidos = await api.listarConvitesRecebidosTime(
+      '1',
+      'token',
+      1,
+      20,
+      'PENDENTE',
+    );
+    expect(recebidos.itens).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          conviteId: convite.conviteId,
+          campeonatoId: criado.id,
+          status: 'PENDENTE',
+        }),
+      ]),
+    );
+    const aceite = await api.aceitarConviteCampeonato(
+      convite.conviteId,
+      'token',
+    );
+    expect(aceite).toMatchObject({
+      campeonatoId: criado.id,
+      timeId: '1',
+      statusParticipacao: 'ATIVO',
+    });
+
+    const elenco = await api.comporElencoCampeonato(criado.id, '1', 'token', [
+      'm-1',
+      'm-2',
+      'm-3',
+      'm-4',
+      'm-5',
+      'm-6',
+      'm-7',
+    ]);
+    expect(elenco).toEqual({
+      timeId: '1',
+      atletasAtivos: 7,
+      pendencias: [],
+    });
+
+    await api.selecionarEstruturaFases(criado.id, 'token', {
+      formato: 'MATA_MATA',
+      fases: [faseMataMata('Eliminatórias', 1)],
+    });
+    const convite2 = await api.convidarTime(criado.id, '2', 'token');
+    await api.aceitarConviteCampeonato(convite2.conviteId, 'token');
+    await api.finalizarInscricoes(criado.id, 'token', 'fin-manual');
+    await api.distribuirTimes(
+      criado.id,
+      'token',
+      'MANUAL',
+      posicoesDeTimes(criado.id, ['1', '2']),
+      'dist-manual',
+    );
+    const mat = await api.materializarMataMata(
+      criado.id,
+      'token',
+      'MANUAL',
+      ['2', '1'],
+      'mat-manual',
+    );
+    expect(mat.partidasCriadas).toBe(1);
+    expect(mat.confrontosCriados).toBe(1);
+
+    await api.iniciarCampeonato(criado.id, 'token');
+    await api.encerrarCampeonato(criado.id, 'token');
+    const historico = await api.consultarHistoricoCampeonato(criado.id);
+    expect(historico.status).toBe('ENCERRADO');
+    expect(historico.resultadosDerivados).toBe(true);
   });
 });

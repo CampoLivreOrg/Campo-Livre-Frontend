@@ -109,6 +109,13 @@ describe('CampeonatosHttp — participantes e estrutura', () => {
       [],
       'mata-1',
     );
+    await api.materializarMataMata(
+      'camp-1',
+      'token',
+      'MANUAL',
+      ['time-1', 'time-2'],
+      'mata-2',
+    );
 
     expect(request.mock.calls).toEqual([
       ['/campeonatos/camp-1/fases', { accessToken: 'token' }],
@@ -118,9 +125,61 @@ describe('CampeonatosHttp — participantes e estrutura', () => {
           method: 'POST',
           accessToken: 'token',
           headers: { 'Idempotency-Key': 'mata-1' },
-          body: { modo: 'AUTOMATICA', confrontosManuais: [] },
+          body: { modo: 'AUTOMATICA' },
         },
       ],
+      [
+        '/campeonatos/camp-1/estrutura/mata-mata',
+        {
+          method: 'POST',
+          accessToken: 'token',
+          headers: { 'Idempotency-Key': 'mata-2' },
+          body: { modo: 'MANUAL', ordemTimes: ['time-1', 'time-2'] },
+        },
+      ],
+    ]);
+  });
+
+  it('mapeia convites recebidos, aceite/recusa por token, elenco, retirada e histórico', async () => {
+    const request = vi.fn().mockResolvedValue({});
+    const api = new CampeonatosHttp({ request });
+
+    await api.listarConvitesRecebidosTime('time-1', 'token', 1, 20, 'PENDENTE');
+    await api.aceitarConviteCampeonato('tok-abc', 'token');
+    await api.recusarConviteCampeonato('tok-abc', 'token');
+    await api.comporElencoCampeonato('camp-1', 'time-1', 'token', [
+      'm-1',
+      'm-2',
+    ]);
+    await api.retirarTimeCampeonato('camp-1', 'time-1', 'token');
+    await api.consultarHistoricoCampeonato('camp-1');
+
+    expect(request.mock.calls).toEqual([
+      [
+        '/times/time-1/convites-campeonato?pagina=1&tamanho=20&status=PENDENTE',
+        { accessToken: 'token' },
+      ],
+      [
+        '/convites-campeonato/tok-abc/aceite',
+        { method: 'POST', accessToken: 'token', body: { confirmacao: true } },
+      ],
+      [
+        '/convites-campeonato/tok-abc/recusa',
+        { method: 'POST', accessToken: 'token', body: { confirmacao: true } },
+      ],
+      [
+        '/campeonatos/camp-1/times/time-1/elenco',
+        {
+          method: 'PUT',
+          accessToken: 'token',
+          body: { membroTimeIds: ['m-1', 'm-2'] },
+        },
+      ],
+      [
+        '/campeonatos/camp-1/times/time-1/retirada',
+        { method: 'POST', accessToken: 'token', body: { confirmacao: true } },
+      ],
+      ['/campeonatos/camp-1/historico'],
     ]);
   });
 

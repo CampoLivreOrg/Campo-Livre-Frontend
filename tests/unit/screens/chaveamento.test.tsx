@@ -1,10 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  criarConfrontosManuais,
-  TelaChaveamento,
-} from '@/screens/organizador/chaveamento';
+import { TelaChaveamento } from '@/screens/organizador/chaveamento';
 
 const controle = vi.hoisted(() => ({
   estado: 'EM_INSCRICOES',
@@ -135,21 +132,6 @@ vi.mock('@/services/publico/catalogo-publico.mock', () => ({
 }));
 
 describe('estrutura do campeonato', () => {
-  it('monta confrontos manuais seguindo a ordem das sementes', () => {
-    const confrontos = criarConfrontosManuais(['1', '2', '3', '4'], 'fase-1');
-
-    expect(confrontos).toHaveLength(3);
-    expect(confrontos.slice(0, 2)).toMatchObject([
-      { rodada: 1, timeAId: '1', timeBId: '4' },
-      { rodada: 1, timeAId: '2', timeBId: '3' },
-    ]);
-    expect(confrontos[2]).toMatchObject({
-      rodada: 2,
-      timeAId: null,
-      timeBId: null,
-    });
-  });
-
   beforeEach(() => {
     controle.estado = 'EM_INSCRICOES';
     controle.hydrated = true;
@@ -507,6 +489,73 @@ describe('estrutura do campeonato', () => {
     );
 
     await waitFor(() => expect(materializarMataMata).toHaveBeenCalledTimes(1));
+    expect(materializarMataMata).toHaveBeenCalledWith(
+      '4',
+      'token',
+      'AUTOMATICA',
+      [],
+      expect.any(String),
+    );
     expect(materializarPontosCorridos).not.toHaveBeenCalled();
+  });
+
+  it('envia ordemTimes ao materializar mata-mata no modo manual', async () => {
+    controle.estado = 'AGUARDANDO_SORTEIO';
+    controle.operacoes = ['GERAR_ESTRUTURA'];
+    consultarAdministracao.mockResolvedValueOnce({
+      campeonatoId: '4',
+      nome: 'Copa Mata-Mata',
+      status: 'AGUARDANDO_SORTEIO',
+      formato: 'MATA_MATA',
+      autoridade: {
+        funcao: 'RESPONSAVEL',
+        permissoes: ['CONFIGURAR_ESTRUTURA'],
+      },
+      operacoesPermitidas: ['GERAR_ESTRUTURA'],
+      configuracao: { versao: 3, pendencias: [] },
+    });
+    listarTimesParticipantes.mockResolvedValueOnce({
+      itens: [
+        {
+          timeId: 't-1',
+          nome: 'Time 1',
+          sigla: 'T01',
+          escudoUrl: null,
+          statusParticipacao: 'ATIVO',
+          ordemInscricao: 1,
+        },
+        {
+          timeId: 't-2',
+          nome: 'Time 2',
+          sigla: 'T02',
+          escudoUrl: null,
+          statusParticipacao: 'ATIVO',
+          ordemInscricao: 2,
+        },
+      ],
+      pagina: 1,
+      tamanho: 100,
+      totalItens: 2,
+      totalPaginas: 1,
+    });
+
+    render(<TelaChaveamento campeonatoId="4" incorporada />);
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Definir manualmente' }),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Confirmar confrontos manuais' }),
+    );
+
+    await waitFor(() =>
+      expect(materializarMataMata).toHaveBeenCalledWith(
+        '4',
+        'token',
+        'MANUAL',
+        ['t-1', 't-2'],
+        expect.any(String),
+      ),
+    );
   });
 });

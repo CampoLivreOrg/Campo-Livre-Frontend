@@ -15,6 +15,8 @@ const mocks = vi.hoisted(() => ({
   consultarAdministracao: vi.fn(),
   consultarEscalacao: vi.fn(),
   publicarSumula: vi.fn(),
+  consultarStatusPdfSumula: vi.fn(),
+  baixarPdfSumula: vi.fn(),
 }));
 
 vi.mock('next/navigation', () => ({
@@ -27,6 +29,8 @@ vi.mock('@/contexts/partidas-api', () => {
     consultarAdministracao: mocks.consultarAdministracao,
     consultarEscalacao: mocks.consultarEscalacao,
     publicarSumula: mocks.publicarSumula,
+    consultarStatusPdfSumula: mocks.consultarStatusPdfSumula,
+    baixarPdfSumula: mocks.baixarPdfSumula,
   };
   return { usePartidasApi: () => api };
 });
@@ -229,5 +233,124 @@ describe('Súmula integrada do organizador', () => {
     expect(
       screen.getByRole('button', { name: 'Revisar Súmula' }),
     ).toBeDisabled();
+  });
+
+  it('registra gol, defesas de goleiro e publica placar coerente com os eventos', async () => {
+    render(
+      <TelaSumulaIntegrada campeonatoId="campeonato-1" partidaId="partida-1" />,
+    );
+
+    await screen.findByRole('heading', { name: 'Súmula da partida' });
+    fireEvent.change(screen.getByLabelText('Árbitro'), {
+      target: { value: 'Carlos Silva' },
+    });
+    fireEvent.change(screen.getByLabelText('Minuto'), {
+      target: { value: '23' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar evento' }));
+
+    expect(screen.getByTestId('placar-regulamentar')).toHaveTextContent(
+      '1 × 0',
+    );
+
+    fireEvent.change(screen.getByLabelText('Defesas de Marcos Oliveira'), {
+      target: { value: '4' },
+    });
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: /confirmo que revisei/i }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Revisar Súmula' }));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Publicar Súmula definitivamente',
+      }),
+    );
+
+    await waitFor(() => expect(mocks.publicarSumula).toHaveBeenCalledTimes(1));
+    expect(mocks.publicarSumula).toHaveBeenCalledWith(
+      'partida-1',
+      'token-integrado',
+      expect.objectContaining({
+        placar: {
+          regulamentar: { mandante: 1, visitante: 0 },
+          prorrogacao: null,
+          penaltis: null,
+        },
+        defesasNormais: [
+          { atletaCampeonatoId: 'time-campeonato-1-atleta-1', quantidade: 4 },
+        ],
+        eventos: [
+          expect.objectContaining({
+            tipo: 'GOL',
+            periodo: 'PRIMEIRO_TEMPO',
+            minutoRegulamentar: 23,
+            timeCampeonatoId: 'time-campeonato-1',
+            atletaPrincipalId: 'time-campeonato-1-atleta-1',
+            goleiroVazadoId: 'time-campeonato-2-atleta-1',
+          }),
+        ],
+      }),
+      expect.any(String),
+    );
+  });
+
+  it('exibe status e download autenticado do PDF quando a partida está encerrada por súmula', async () => {
+    mocks.consultarAdministracao.mockResolvedValue({
+      ...detalhe,
+      estado: 'ENCERRADA_SUMULA',
+      operacoesPermitidas: [],
+      pdfOficial: { status: 'GERADO' },
+    });
+    mocks.consultarPartida.mockResolvedValue({
+      ...detalhePublico,
+      estado: 'ENCERRADA_SUMULA',
+      resultado: {
+        tipo: 'SUMULA',
+        placarRegulamentar: { mandante: 2, visitante: 1 },
+        placarProrrogacao: null,
+        placarPenaltis: null,
+      },
+    });
+    mocks.consultarStatusPdfSumula.mockResolvedValue({
+      partidaId: 'partida-1',
+      sumulaId: 'sumula-1',
+      status: 'GERADO',
+      tentativas: 1,
+      geradoEm: '2026-09-20T21:01:00.000Z',
+      podeBaixar: true,
+    });
+    mocks.baixarPdfSumula.mockResolvedValue({
+      blob: new Blob(['pdf'], { type: 'application/pdf' }),
+      filename: 'sumula-partida-1.pdf',
+    });
+    const originalCreateObjectURL = URL.createObjectURL;
+    const originalRevokeObjectURL = URL.revokeObjectURL;
+    URL.createObjectURL = vi.fn().mockReturnValue('blob:sumula');
+    URL.revokeObjectURL = vi.fn();
+
+    try {
+      render(
+        <TelaSumulaIntegrada
+          campeonatoId="campeonato-1"
+          partidaId="partida-1"
+        />,
+      );
+
+      expect(
+        await screen.findByText(/disponível para download/i),
+      ).toBeVisible();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Baixar PDF da súmula' }),
+      );
+      await waitFor(() =>
+        expect(mocks.baixarPdfSumula).toHaveBeenCalledWith(
+          'partida-1',
+          'token-integrado',
+        ),
+      );
+    } finally {
+      URL.createObjectURL = originalCreateObjectURL;
+      URL.revokeObjectURL = originalRevokeObjectURL;
+    }
   });
 });

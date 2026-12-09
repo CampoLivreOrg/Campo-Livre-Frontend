@@ -1,14 +1,16 @@
 import type { CampeonatosApi } from '@/services/campeonatos/campeonatos-api';
 import type {
+  AceiteConviteCampeonato,
   AtualizacaoCampeonato,
   CampeonatoAdministrado,
   CampeonatoConsultado,
   CampeonatoCriado,
   CampeonatoPublicoResumo,
-  ConfrontoManual,
+  ComposicaoElencoCampeonato,
   ConfiguracaoFase,
   ConfiguracaoRegulamento,
   ConviteCampeonatoEnviado,
+  ConviteCampeonatoRecebidoTime,
   CriterioDesempate,
   CriacaoCampeonato,
   DetalheAdministrativoCampeonato,
@@ -18,12 +20,16 @@ import type {
   FasesPersistidasCampeonato,
   FiltrosCampeonatosPublicos,
   FormatoCampeonato,
+  HistoricoCampeonato,
   OrganizadorCampeonato,
   Pagina,
   PaginaTimesParticipantes,
   PartidaManual,
   PosicaoManual,
+  RecusaConviteCampeonato,
+  ResultadoMaterializacaoMataMata,
   ResultadoValidacaoCampeonato,
+  RetiradaTimeCampeonato,
   UsuarioElegivelOrganizador,
 } from '@/types/api/campeonatos';
 
@@ -328,14 +334,95 @@ export class CampeonatosHttp implements CampeonatosApi {
     );
   }
 
-  consultarElencoContextual(
+  listarConvitesRecebidosTime(
+    timeId: string,
+    accessToken: string,
+    pagina = 1,
+    tamanho = 20,
+    status?: ConviteCampeonatoRecebidoTime['status'],
+  ): Promise<Pagina<ConviteCampeonatoRecebidoTime>> {
+    const filtroStatus = status ? `&status=${status}` : '';
+    return this.client.request(
+      `/times/${encodeURIComponent(timeId)}/convites-campeonato?pagina=${pagina}&tamanho=${tamanho}${filtroStatus}`,
+      { accessToken },
+    );
+  }
+
+  aceitarConviteCampeonato(
+    token: string,
+    accessToken: string,
+  ): Promise<AceiteConviteCampeonato> {
+    return this.client.request<AceiteConviteCampeonato>(
+      `/convites-campeonato/${encodeURIComponent(token)}/aceite`,
+      {
+        method: 'POST',
+        accessToken,
+        body: { confirmacao: true },
+      },
+    );
+  }
+
+  recusarConviteCampeonato(
+    token: string,
+    accessToken: string,
+  ): Promise<RecusaConviteCampeonato> {
+    return this.client.request<RecusaConviteCampeonato>(
+      `/convites-campeonato/${encodeURIComponent(token)}/recusa`,
+      {
+        method: 'POST',
+        accessToken,
+        body: { confirmacao: true },
+      },
+    );
+  }
+
+  comporElencoCampeonato(
     campeonatoId: string,
     timeId: string,
     accessToken: string,
+    membroTimeIds: string[],
+  ): Promise<ComposicaoElencoCampeonato> {
+    return this.client.request<ComposicaoElencoCampeonato>(
+      `/campeonatos/${encodeURIComponent(campeonatoId)}/times/${encodeURIComponent(timeId)}/elenco`,
+      {
+        method: 'PUT',
+        accessToken,
+        body: { membroTimeIds },
+      },
+    );
+  }
+
+  retirarTimeCampeonato(
+    campeonatoId: string,
+    timeId: string,
+    accessToken: string,
+  ): Promise<RetiradaTimeCampeonato> {
+    return this.client.request<RetiradaTimeCampeonato>(
+      `/campeonatos/${encodeURIComponent(campeonatoId)}/times/${encodeURIComponent(timeId)}/retirada`,
+      {
+        method: 'POST',
+        accessToken,
+        body: { confirmacao: true },
+      },
+    );
+  }
+
+  consultarHistoricoCampeonato(
+    campeonatoId: string,
+  ): Promise<HistoricoCampeonato> {
+    return this.client.request<HistoricoCampeonato>(
+      `/campeonatos/${encodeURIComponent(campeonatoId)}/historico`,
+    );
+  }
+
+  consultarElencoContextual(
+    campeonatoId: string,
+    timeId: string,
+    accessToken?: string,
   ): Promise<ElencoContextualCampeonato> {
     return this.client.request(
       `/campeonatos/${encodeURIComponent(campeonatoId)}/times/${encodeURIComponent(timeId)}/elenco`,
-      { accessToken },
+      accessToken ? { accessToken } : undefined,
     );
   }
 
@@ -430,19 +517,17 @@ export class CampeonatosHttp implements CampeonatosApi {
     campeonatoId: string,
     accessToken: string,
     modo: 'AUTOMATICA' | 'MANUAL',
-    confrontosManuais: ConfrontoManual[],
+    ordemTimes: string[],
     idempotencyKey: string,
-  ) {
-    return this.client.request<{
-      campeonatoId: string;
-      modo: 'AUTOMATICA' | 'MANUAL';
-      confrontosCriados: number;
-      estruturaGeradaEm: string;
-    }>(`/campeonatos/${campeonatoId}/estrutura/mata-mata`, {
-      method: 'POST',
-      accessToken,
-      headers: { 'Idempotency-Key': idempotencyKey },
-      body: { modo, confrontosManuais },
-    });
+  ): Promise<ResultadoMaterializacaoMataMata> {
+    return this.client.request<ResultadoMaterializacaoMataMata>(
+      `/campeonatos/${campeonatoId}/estrutura/mata-mata`,
+      {
+        method: 'POST',
+        accessToken,
+        headers: { 'Idempotency-Key': idempotencyKey },
+        body: modo === 'MANUAL' ? { modo, ordemTimes } : { modo },
+      },
+    );
   }
 }
