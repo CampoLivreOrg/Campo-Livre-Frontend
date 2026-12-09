@@ -6,6 +6,19 @@ import { ArtilhariaCampeonato } from '@/components/modules/campeonatos/artilhari
 import { Button } from '@/components/ui/button';
 import { usePartidasApi } from '@/contexts/partidas-api';
 import type { ItemArtilharia } from '@/types/api/partidas';
+import { normalizarUrlMidia } from '@/utils/url-midia';
+
+function normalizarItensArtilharia(itens: ItemArtilharia[]): ItemArtilharia[] {
+  return itens.map((item) => ({
+    ...item,
+    jogador: {
+      ...item.jogador,
+      fotoUrl: item.jogador.anonimo
+        ? null
+        : normalizarUrlMidia(item.jogador.fotoUrl),
+    },
+  }));
+}
 
 export function TelaArtilhariaPublicaCampeonato({
   campeonatoId,
@@ -25,7 +38,7 @@ export function TelaArtilhariaPublicaCampeonato({
       .consultarArtilharia(campeonatoId, 1, 20)
       .then((resultado) => {
         if (!ativo) return;
-        setRanking(resultado.itens);
+        setRanking(normalizarItensArtilharia(resultado.itens));
         setPagina(resultado.pagina);
         setTotalPaginas(resultado.totalPaginas);
       })
@@ -50,7 +63,10 @@ export function TelaArtilhariaPublicaCampeonato({
         proximaPagina,
         20,
       );
-      setRanking((atual) => [...atual, ...resultado.itens]);
+      setRanking((atual) => [
+        ...atual,
+        ...normalizarItensArtilharia(resultado.itens),
+      ]);
       setPagina(resultado.pagina);
       setTotalPaginas(resultado.totalPaginas);
     } catch {

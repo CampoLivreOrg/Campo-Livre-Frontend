@@ -1,4 +1,5 @@
 import type { ItemArtilharia } from '@/types/api/partidas';
+import { normalizarUrlMidia } from '@/utils/url-midia';
 
 export function ArtilhariaCampeonato({
   ranking,
@@ -33,19 +34,35 @@ export function ArtilhariaCampeonato({
                 </tr>
               </thead>
               <tbody>
-                {ranking.map((linha) => (
-                  <tr
-                    key={`${linha.posicao}-${linha.jogador.nomeUsuario ?? linha.jogador.nome}`}
-                    className="border-b last:border-0"
-                  >
-                    <td className="p-3">{linha.posicao}º</td>
-                    <td className="p-3 font-semibold">{linha.jogador.nome}</td>
-                    <td className="p-3">{linha.timeContextual.nome}</td>
-                    <td className="p-3 text-center font-semibold">
-                      {linha.gols}
-                    </td>
-                  </tr>
-                ))}
+                {ranking.map((linha) => {
+                  const fotoUrl = !linha.jogador.anonimo
+                    ? normalizarUrlMidia(linha.jogador.fotoUrl)
+                    : null;
+                  return (
+                    <tr
+                      key={`${linha.posicao}-${linha.jogador.nomeUsuario ?? linha.jogador.nome}`}
+                      className="border-b last:border-0"
+                    >
+                      <td className="p-3">{linha.posicao}º</td>
+                      <td className="p-3 font-semibold">
+                        <div className="flex items-center gap-2.5">
+                          {fotoUrl ? (
+                            <img
+                              src={fotoUrl}
+                              alt={`Foto de ${linha.jogador.nome}`}
+                              className="h-8 w-8 shrink-0 rounded-md border border-border object-cover"
+                            />
+                          ) : null}
+                          <span>{linha.jogador.nome}</span>
+                        </div>
+                      </td>
+                      <td className="p-3">{linha.timeContextual.nome}</td>
+                      <td className="p-3 text-center font-semibold">
+                        {linha.gols}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

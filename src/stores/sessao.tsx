@@ -454,6 +454,39 @@ export function ProvedorSessao({
     [],
   );
 
+  const reconciliarVinculosPrefeituras = useCallback(
+    (prefeituraIds: string[]) => {
+      setSession((current) => {
+        if (!current) return current;
+        const institutionalOrganizationIds = Array.from(new Set(prefeituraIds));
+        const temPrefeitura = institutionalOrganizationIds.length > 0;
+        const podeAtuarComoAtleta =
+          current.links.teamIds.length > 0 && !temPrefeitura;
+        const capabilities: ContextoPessoal[] = [
+          ...(podeAtuarComoAtleta ? (['atleta'] as const) : []),
+          ...(current.capabilities.includes('organizador')
+            ? (['organizador'] as const)
+            : []),
+          ...(temPrefeitura ? (['prefeitura'] as const) : []),
+        ];
+        const activeContext =
+          current.activeContext && capabilities.includes(current.activeContext)
+            ? current.activeContext
+            : lerContextoPersistido(current.account.id, capabilities);
+        if (activeContext !== current.activeContext) {
+          persistirContexto(current.account.id, activeContext);
+        }
+        return {
+          ...current,
+          capabilities,
+          activeContext,
+          links: { ...current.links, institutionalOrganizationIds },
+        };
+      });
+    },
+    [],
+  );
+
   function switchContext(context: ContextoPessoal) {
     setSession((current) => {
       if (!current || !current.capabilities.includes(context)) return current;
@@ -562,6 +595,7 @@ export function ProvedorSessao({
         executarAutenticado,
         recarregarMinhaConta,
         reconciliarVinculosTimes,
+        reconciliarVinculosPrefeituras,
         linkTeam,
         createTeam,
         enableOrganizer,

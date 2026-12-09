@@ -10,6 +10,7 @@ import { EstadoRecurso } from '@/components/layout/estado-recurso';
 import { Button } from '@/components/ui/button';
 import { usePartidasApi } from '@/contexts/partidas-api';
 import type { DetalhePublicoPartida } from '@/types/api/partidas';
+import { normalizarUrlMidia } from '@/utils/url-midia';
 
 const estadoLabel: Record<DetalhePublicoPartida['estado'], string> = {
   PENDENTE_AGENDAMENTO: 'Aguardando agendamento',
@@ -93,6 +94,8 @@ export function TelaDetalhesPartida() {
   const inicio = partida.agendamento.inicioEm
     ? new Date(partida.agendamento.inicioEm)
     : null;
+  const escudoMandante = normalizarUrlMidia(partida.mandante.escudoUrl);
+  const escudoVisitante = normalizarUrlMidia(partida.visitante.escudoUrl);
 
   return (
     <div className="mx-auto w-full max-w-[1180px] px-4 py-8 sm:px-6 sm:py-10 lg:px-8 lg:py-14">
@@ -110,18 +113,32 @@ export function TelaDetalhesPartida() {
           <div className="relative z-10 grid grid-cols-[1fr_auto_1fr] items-center gap-3 text-center">
             <Link
               href={`/times/${partida.mandante.timeId}`}
-              className="text-xl leading-none font-bold uppercase sm:text-4xl lg:text-5xl"
+              className="flex flex-col items-center gap-2 text-xl leading-none font-bold uppercase sm:text-4xl lg:text-5xl"
             >
-              {partida.mandante.nome}
+              {escudoMandante ? (
+                <img
+                  src={escudoMandante}
+                  alt={`Escudo de ${partida.mandante.nome}`}
+                  className="h-12 w-12 rounded-md border border-white/25 bg-card object-cover sm:h-16 sm:w-16"
+                />
+              ) : null}
+              <span>{partida.mandante.nome}</span>
             </Link>
             <div className="border-x-2 border-accent px-4 py-2 text-3xl leading-none font-extrabold text-accent sm:px-7 sm:text-6xl">
               {placar ? `${placar.mandante} × ${placar.visitante}` : '×'}
             </div>
             <Link
               href={`/times/${partida.visitante.timeId}`}
-              className="text-xl leading-none font-bold uppercase sm:text-4xl lg:text-5xl"
+              className="flex flex-col items-center gap-2 text-xl leading-none font-bold uppercase sm:text-4xl lg:text-5xl"
             >
-              {partida.visitante.nome}
+              {escudoVisitante ? (
+                <img
+                  src={escudoVisitante}
+                  alt={`Escudo de ${partida.visitante.nome}`}
+                  className="h-12 w-12 rounded-md border border-white/25 bg-card object-cover sm:h-16 sm:w-16"
+                />
+              ) : null}
+              <span>{partida.visitante.nome}</span>
             </Link>
           </div>
         </div>

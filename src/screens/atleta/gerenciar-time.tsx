@@ -22,6 +22,7 @@ import { OperacoesTime } from '@/components/times/operacoes-time';
 import { useTimesApi } from '@/contexts/times-api';
 import { useSessao } from '@/hooks/use-sessao';
 import type { TimeDetalhado } from '@/types/api/times';
+import { normalizarUrlMidia } from '@/utils/url-midia';
 
 export function TelaGerenciarTime() {
   const { id } = useParams<{ id: string }>();
@@ -222,6 +223,8 @@ export function TelaGerenciarTime() {
     );
   }
 
+  const escudoUrl = normalizarUrlMidia(detalhe.escudoUrl);
+
   return (
     <>
       <CabecalhoPagina
@@ -311,11 +314,20 @@ export function TelaGerenciarTime() {
             />
           </CampoFormulario>
 
-          <p className="text-sm text-muted-foreground">
-            {detalhe.escudoUrl
-              ? 'O time possui um escudo publicado.'
-              : 'O time está usando o escudo padrão.'}
-          </p>
+          <div className="flex items-center gap-3">
+            {escudoUrl ? (
+              <img
+                src={escudoUrl}
+                alt={`Escudo de ${detalhe.nome}`}
+                className="h-14 w-14 rounded-md border border-border object-cover"
+              />
+            ) : null}
+            <p className="text-sm text-muted-foreground">
+              {escudoUrl
+                ? 'O time possui um escudo publicado.'
+                : 'O time está usando o escudo padrão.'}
+            </p>
+          </div>
 
           {mensagemEscudo === 'upload' ? (
             <p role="status" className="text-sm font-semibold text-green-dark">

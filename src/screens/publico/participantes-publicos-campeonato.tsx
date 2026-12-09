@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from 'react';
 
-import { Card } from '@/components/ui/card';
+import { Iniciais } from '@/components/layout/iniciais';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { useCampeonatosApi } from '@/contexts/campeonatos-api';
 import type { PaginaTimesParticipantes } from '@/types/api/campeonatos';
+import { normalizarUrlMidia } from '@/utils/url-midia';
 
 type Participante = PaginaTimesParticipantes['itens'][number];
 
@@ -84,25 +86,43 @@ export function TelaParticipantesPublicosCampeonato({
         ) : participantes.length === 0 ? (
           <p className="text-sm text-muted-foreground">Nenhum time inscrito.</p>
         ) : (
-          participantes.map((time) => (
-            <Card key={time.timeId} className="p-4">
-              <div className="flex items-center justify-between gap-4">
-                <div>
-                  <h2 className="font-display text-xl font-semibold">
-                    {time.nome}
-                  </h2>
-                  <p className="text-sm text-muted-foreground">
-                    {time.sigla} · {time.ordemInscricao}º inscrito
-                  </p>
+          participantes.map((time) => {
+            const escudoUrl = normalizarUrlMidia(time.escudoUrl);
+            return (
+              <Card key={time.timeId} className="p-4">
+                <div className="flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    {escudoUrl ? (
+                      <img
+                        src={escudoUrl}
+                        alt={`Escudo de ${time.nome}`}
+                        className="h-10 w-10 shrink-0 rounded-md border border-border object-cover"
+                      />
+                    ) : (
+                      <Iniciais
+                        name={time.sigla}
+                        tone="navy"
+                        className="h-10 w-10 shrink-0"
+                      />
+                    )}
+                    <div>
+                      <h2 className="font-display text-xl font-semibold">
+                        {time.nome}
+                      </h2>
+                      <p className="text-sm text-muted-foreground">
+                        {time.sigla} · {time.ordemInscricao}º inscrito
+                      </p>
+                    </div>
+                  </div>
+                  <span className="text-xs font-semibold text-green-dark uppercase">
+                    {time.statusParticipacao === 'ATIVO'
+                      ? 'Participação ativa'
+                      : 'Participação encerrada'}
+                  </span>
                 </div>
-                <span className="text-xs font-semibold text-green-dark uppercase">
-                  {time.statusParticipacao === 'ATIVO'
-                    ? 'Participação ativa'
-                    : 'Participação encerrada'}
-                </span>
-              </div>
-            </Card>
-          ))
+              </Card>
+            );
+          })
         )}
       </div>
 

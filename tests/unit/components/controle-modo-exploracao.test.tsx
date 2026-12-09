@@ -28,15 +28,23 @@ describe('ControleModoExploracao', () => {
     expect(screen.getByText('Detalhe público')).toBeVisible();
   });
 
-  it('libera a resposta ao convite de Prefeitura já suportada pela API', () => {
+  it('libera a resposta ao convite de Prefeitura e de Campeonato já suportados pela API', () => {
     pathname = '/convites-prefeitura/token-seguro';
-    render(
+    const { rerender } = render(
       <ControleModoExploracao modo="integrado">
         <p>Convite municipal integrado</p>
       </ControleModoExploracao>,
     );
 
     expect(screen.getByText('Convite municipal integrado')).toBeVisible();
+
+    pathname = '/convites-campeonato/token-camp';
+    rerender(
+      <ControleModoExploracao modo="integrado">
+        <p>Convite de campeonato integrado</p>
+      </ControleModoExploracao>,
+    );
+    expect(screen.getByText('Convite de campeonato integrado')).toBeVisible();
   });
 
   it('libera os catálogos migrados e mantém subrota sem contrato bloqueada', () => {

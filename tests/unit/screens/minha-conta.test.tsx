@@ -51,4 +51,47 @@ it('apresenta campos privados nullable sem quebrar a tela', () => {
 
   expect(screen.getByRole('heading', { name: 'Minha conta' })).toBeVisible();
   expect(screen.getAllByText('Não informado')).toHaveLength(3);
+  expect(
+    screen.getByRole('link', { name: 'Convites de Prefeitura' }),
+  ).toHaveAttribute('href', '/minha-conta/convites-prefeitura');
+});
+
+it('normaliza fotoUrl relativa sem /media/ para a origem da API', () => {
+  const original = process.env['NEXT_PUBLIC_API_URL'];
+  process.env['NEXT_PUBLIC_API_URL'] = 'http://localhost:3000/api/v1';
+  try {
+    const minhaConta: MinhaConta = {
+      id: 'conta-2',
+      nome: 'Maria Silva',
+      nomeUsuario: 'mariasilva',
+      email: 'maria@campolivre.test',
+      emailPendente: null,
+      emailConfirmado: true,
+      telefone: null,
+      cpf: null,
+      rg: { numero: null, orgaoExpedidor: null, uf: null },
+      dataNascimento: null,
+      idade: null,
+      municipio: null,
+      fotoUrl: 'profile/maria.webp',
+      biografia: null,
+      posicaoPrincipal: null,
+      status: 'ATIVA',
+      organizadorHabilitado: false,
+      administrador: false,
+      criadoEm: '2026-01-01T00:00:00.000Z',
+      atualizadoEm: '2026-01-01T00:00:00.000Z',
+    };
+    useSessaoMock.mockReturnValue({ session: { minhaConta } });
+
+    render(<TelaMinhaConta />);
+
+    expect(screen.getByAltText('Foto de Maria Silva')).toHaveAttribute(
+      'src',
+      'http://localhost:3000/media/profile/maria.webp',
+    );
+  } finally {
+    if (original === undefined) delete process.env['NEXT_PUBLIC_API_URL'];
+    else process.env['NEXT_PUBLIC_API_URL'] = original;
+  }
 });

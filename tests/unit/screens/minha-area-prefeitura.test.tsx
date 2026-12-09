@@ -19,6 +19,7 @@ vi.mock('@/hooks/use-sessao', () => ({
     switchContext,
     executarAutenticado: vi.fn(),
     reconciliarVinculosTimes: vi.fn(),
+    reconciliarVinculosPrefeituras: vi.fn(),
     session: {
       sessionId: 'conta-prefeitura',
       prototipo: true,
@@ -51,6 +52,10 @@ vi.mock('@/hooks/use-sessao', () => ({
 
 vi.mock('@/contexts/times-api', () => ({
   useTimesApi: () => ({ listarMeusTimes: vi.fn() }),
+}));
+
+vi.mock('@/contexts/prefeituras-api', () => ({
+  usePrefeiturasApi: () => ({ listarMinhasPrefeituras: vi.fn() }),
 }));
 
 describe('TelaMinhaArea da Prefeitura', () => {

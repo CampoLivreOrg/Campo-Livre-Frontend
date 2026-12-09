@@ -29,6 +29,32 @@ async function readBody(response: Response): Promise<unknown> {
   }
 }
 
+export type ResultadoBlob = {
+  blob: Blob;
+  filename?: string;
+};
+
+function extrairNomeArquivo(header: string | null): string | undefined {
+  if (!header) return undefined;
+
+  const utf8Match = /filename\*\s*=\s*UTF-8''([^;\r\n]+)/i.exec(header);
+  if (utf8Match?.[1]) {
+    try {
+      const decodificado = decodeURIComponent(utf8Match[1].trim());
+      if (decodificado) return decodificado;
+    } catch {
+      // ignora codificação inválida e tenta o fallback padrão
+    }
+  }
+
+  const quotedMatch = /filename\s*=\s*"([^"\r\n]+)"/i.exec(header);
+  if (quotedMatch?.[1]?.trim()) return quotedMatch[1].trim();
+
+  const plainMatch = /filename\s*=\s*([^;\r\n]+)/i.exec(header);
+  const nome = plainMatch?.[1]?.trim();
+  return nome || undefined;
+}
+
 export class ClienteApi {
   constructor(private readonly baseUrl: string) {}
 
@@ -67,6 +93,37 @@ export class ClienteApi {
     }
 
     return body as T;
+  }
+
+  async requestBlob(
+    path: string,
+    options: Omit<RequestOptions, 'body'> = {},
+  ): Promise<ResultadoBlob> {
+    const headers: Record<string, string> = {
+      Accept: 'application/pdf',
+      ...(options.accessToken
+        ? { Authorization: `Bearer ${options.accessToken}` }
+        : {}),
+      ...options.headers,
+    };
+
+    const response = await fetch(joinUrl(this.baseUrl, path), {
+      method: options.method ?? 'GET',
+      headers,
+      ...(options.credentials ? { credentials: options.credentials } : {}),
+      ...(options.signal ? { signal: options.signal } : {}),
+    });
+
+    if (!response.ok) {
+      const body = await readBody(response);
+      throw new ErroApi(normalizarProblemDetails(body, response.status));
+    }
+
+    const blob = await response.blob();
+    const filename = extrairNomeArquivo(
+      response.headers.get('content-disposition'),
+    );
+    return filename ? { blob, filename } : { blob };
   }
 }
 

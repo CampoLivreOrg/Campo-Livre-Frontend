@@ -11,13 +11,21 @@ describe('ControleModoPrefeitura', () => {
     pathname = '/prefeitura/painel';
   });
 
-  it('libera somente o painel e o cadastro de Campo no modo integrado', () => {
+  it('libera painel, campos e organizadores no modo integrado e bloqueia reservas fora do MVP', () => {
     const { rerender } = render(
       <ControleModoPrefeitura modo="integrado">
         <p>Painel institucional</p>
       </ControleModoPrefeitura>,
     );
     expect(screen.getByText('Painel institucional')).toBeVisible();
+
+    pathname = '/prefeitura/campos';
+    rerender(
+      <ControleModoPrefeitura modo="integrado">
+        <p>Campos municipais integrados</p>
+      </ControleModoPrefeitura>,
+    );
+    expect(screen.getByText('Campos municipais integrados')).toBeVisible();
 
     pathname = '/prefeitura/campos/novo';
     rerender(
@@ -34,6 +42,19 @@ describe('ControleModoPrefeitura', () => {
       </ControleModoPrefeitura>,
     );
     expect(screen.getByText('Funcionários persistidos')).toBeVisible();
+
+    pathname = '/prefeitura/aprovacoes';
+    rerender(
+      <ControleModoPrefeitura modo="integrado">
+        <p>Aprovações simuladas</p>
+      </ControleModoPrefeitura>,
+    );
+    expect(screen.queryByText('Aprovações simuladas')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', {
+        name: 'Funcionalidade ainda não integrada',
+      }),
+    ).toBeVisible();
 
     pathname = '/prefeitura/calendario';
     rerender(

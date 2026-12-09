@@ -6,6 +6,7 @@ import { AcoesSegurancaConta } from '@/components/autenticacao/acoes-seguranca-c
 import { GuardaSessao } from '@/components/autenticacao/guarda-sessao';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useSessao } from '@/hooks/use-sessao';
+import { normalizarUrlMidia } from '@/utils/url-midia';
 
 function mascararDocumento(value: string | null, visibleEnd = 2) {
   if (!value) return 'Não informado';
@@ -29,6 +30,7 @@ function apresentarRg(rg: {
 
 export function TelaMinhaConta() {
   const { session } = useSessao();
+  const fotoUrl = normalizarUrlMidia(session?.minhaConta.fotoUrl);
 
   return (
     <GuardaSessao mensagem="Carregando os dados da sua conta...">
@@ -47,9 +49,18 @@ export function TelaMinhaConta() {
 
           <Card className="mt-7 rounded-md border-t-2 border-t-green-dark">
             <CardHeader>
-              <CardTitle className="font-display text-2xl text-green-dark">
-                {session.minhaConta.nome}
-              </CardTitle>
+              <div className="flex items-center gap-4">
+                {fotoUrl ? (
+                  <img
+                    src={fotoUrl}
+                    alt={`Foto de ${session.minhaConta.nome}`}
+                    className="h-12 w-12 shrink-0 rounded-md border border-border object-cover"
+                  />
+                ) : null}
+                <CardTitle className="font-display text-2xl text-green-dark">
+                  {session.minhaConta.nome}
+                </CardTitle>
+              </div>
             </CardHeader>
             <CardContent>
               <dl className="grid gap-5 sm:grid-cols-2">
@@ -102,6 +113,24 @@ export function TelaMinhaConta() {
           </Card>
 
           <AcoesSegurancaConta />
+
+          <section className="mt-7 border-t border-border pt-6">
+            <p className="text-xs font-semibold tracking-[0.14em] text-muted-foreground uppercase">
+              Vínculos institucionais
+            </p>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+              Consulte, aceite ou recuse convites enviados por Prefeituras para
+              sua conta.
+            </p>
+            <div className="mt-4">
+              <Link
+                href="/minha-conta/convites-prefeitura"
+                className="inline-flex border border-border px-4 py-2 text-sm font-semibold text-navy-mid hover:border-navy-mid"
+              >
+                Convites de Prefeitura
+              </Link>
+            </div>
+          </section>
 
           <Link
             href="/minha-area"

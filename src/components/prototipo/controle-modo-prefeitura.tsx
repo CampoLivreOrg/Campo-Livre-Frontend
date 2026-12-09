@@ -17,6 +17,7 @@ export function ControleModoPrefeitura({
   if (
     modo !== 'integrado' ||
     pathname === '/prefeitura/painel' ||
+    pathname === '/prefeitura/campos' ||
     pathname === '/prefeitura/campos/novo' ||
     /^\/prefeitura\/campos\/[^/]+$/.test(pathname) ||
     pathname === '/prefeitura/organizadores'

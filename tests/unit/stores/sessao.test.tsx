@@ -99,8 +99,14 @@ function Probe() {
       <span data-testid="atleta">
         {auth.session?.capabilities.includes('atleta') ? 'sim' : 'nao'}
       </span>
+      <span data-testid="prefeitura">
+        {auth.session?.capabilities.includes('prefeitura') ? 'sim' : 'nao'}
+      </span>
       <span data-testid="times">
         {auth.session?.links.teamIds.join(',') ?? ''}
+      </span>
+      <span data-testid="prefeituras">
+        {auth.session?.links.institutionalOrganizationIds.join(',') ?? ''}
       </span>
       <button
         type="button"
@@ -111,6 +117,14 @@ function Probe() {
         }
       >
         reconciliar times
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          auth.reconciliarVinculosPrefeituras(['prefeitura-real-1'])
+        }
+      >
+        reconciliar prefeituras
       </button>
       <button
         onClick={() => {
@@ -1189,5 +1203,28 @@ describe('ProvedorSessao', () => {
     await waitFor(() => expect(logout).toHaveBeenCalledTimes(1));
     expect(logout).toHaveBeenCalledWith('login-token');
     expect(screen.getByTestId('status')).toHaveTextContent('visitante');
+  });
+
+  it('reconcilia vínculos de prefeitura no modo integrado habilitando o contexto municipal', async () => {
+    const api = createApi();
+    render(
+      <ProvedorSessao api={api} modo="integrado">
+        <Probe />
+      </ProvedorSessao>,
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('status')).toHaveTextContent('autenticado'),
+    );
+    expect(screen.getByTestId('prefeitura')).toHaveTextContent('nao');
+
+    await act(async () =>
+      screen.getByRole('button', { name: 'reconciliar prefeituras' }).click(),
+    );
+
+    expect(screen.getByTestId('prefeitura')).toHaveTextContent('sim');
+    expect(screen.getByTestId('prefeituras')).toHaveTextContent(
+      'prefeitura-real-1',
+    );
+    expect(screen.getByTestId('atleta')).toHaveTextContent('nao');
   });
 });

@@ -14,6 +14,7 @@ import Link from 'next/link';
 import { redirect, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
+import { usePrefeiturasApi } from '@/contexts/prefeituras-api';
 import { useSessao } from '@/hooks/use-sessao';
 import { useTimesApi } from '@/contexts/times-api';
 import { Button } from '@/components/ui/button';
@@ -50,48 +51,65 @@ export function TelaMinhaArea() {
     switchContext,
     executarAutenticado,
     reconciliarVinculosTimes,
+    reconciliarVinculosPrefeituras,
   } = useSessao();
   const timesApi = useTimesApi();
+  const prefeiturasApi = usePrefeiturasApi();
   const router = useRouter();
   const [activationOpen, setActivationOpen] = useState(false);
   const [ativando, setAtivando] = useState(false);
   const [erroAtivacao, setErroAtivacao] = useState('');
-  const [vinculosCarregados, setVinculosCarregados] = useState(false);
+  const [vinculosCarregadosSessao, setVinculosCarregadosSessao] = useState<
+    string | null
+  >(null);
+  const sessaoId = session?.sessionId ?? null;
+  const modoPrototipo = session?.prototipo ?? false;
 
   useEffect(() => {
-    if (!hydrated || !session) return;
-    if (session.prototipo) return;
+    if (!hydrated || !sessaoId || modoPrototipo) return;
     let ativo = true;
-    void executarAutenticado((token) =>
-      timesApi.listarMeusTimes(token, 1, 100),
-    ).then(
-      (pagina) => {
-        if (!ativo) return;
+    void Promise.allSettled([
+      executarAutenticado((token) => timesApi.listarMeusTimes(token, 1, 100)),
+      executarAutenticado((token) =>
+        prefeiturasApi.listarMinhasPrefeituras(token, 1, 100),
+      ),
+    ]).then(([resultadoTimes, resultadoPrefeituras]) => {
+      if (!ativo) return;
+      if (resultadoTimes.status === 'fulfilled') {
         reconciliarVinculosTimes(
-          pagina.itens.map((vinculo) => ({
+          resultadoTimes.value.itens.map((vinculo) => ({
             timeId: vinculo.time.id,
             funcao: vinculo.funcao,
           })),
         );
-        setVinculosCarregados(true);
-      },
-      () => {
-        if (!ativo) return;
-        setVinculosCarregados(true);
-      },
-    );
+      }
+      if (resultadoPrefeituras.status === 'fulfilled') {
+        reconciliarVinculosPrefeituras?.(
+          resultadoPrefeituras.value.itens
+            .filter((vinculo) => vinculo.prefeitura.status === 'ATIVA')
+            .map((vinculo) => vinculo.prefeitura.id),
+        );
+      }
+      setVinculosCarregadosSessao(sessaoId);
+    });
     return () => {
       ativo = false;
     };
   }, [
     executarAutenticado,
     hydrated,
+    modoPrototipo,
+    prefeiturasApi,
+    reconciliarVinculosPrefeituras,
     reconciliarVinculosTimes,
-    session,
+    sessaoId,
     timesApi,
   ]);
 
-  if (!hydrated || (session && !session.prototipo && !vinculosCarregados)) {
+  if (
+    !hydrated ||
+    (session && !session.prototipo && vinculosCarregadosSessao !== sessaoId)
+  ) {
     return (
       <p
         className="px-4 py-10 text-center text-sm text-muted-foreground"

@@ -2,15 +2,42 @@
 
 import { Plus } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
-import { useEstadoOperacionalPrefeitura } from '@/stores/estado-operacional-prefeitura';
-import { Cartao } from '@/components/layout/cartao';
-import { CabecalhoPagina } from '@/components/layout/cabecalho-pagina';
 import { BarraBusca } from '@/components/layout/barra-busca';
+import { CabecalhoPagina } from '@/components/layout/cabecalho-pagina';
+import { Cartao } from '@/components/layout/cartao';
+import { EstadoRecurso } from '@/components/layout/estado-recurso';
 import { Button } from '@/components/ui/button';
+import { useCamposApi } from '@/contexts/campos-api';
+import { useModoAplicacao } from '@/contexts/modo-aplicacao';
+import { usePrefeiturasApi } from '@/contexts/prefeituras-api';
+import { useSessao } from '@/hooks/use-sessao';
+import { useEstadoOperacionalPrefeitura } from '@/stores/estado-operacional-prefeitura';
+import type { CampoResumo, StatusOperacionalCampo } from '@/types/api/campos';
+import type { PrefeituraDaConta } from '@/types/api/prefeituras';
 
-export function TelaCamposPrefeitura() {
+const STATUS_OPERACIONAIS: readonly StatusOperacionalCampo[] = [
+  'ATIVO',
+  'EM_MANUTENCAO',
+  'INATIVO',
+];
+
+const ROTULO_STATUS: Record<StatusOperacionalCampo, string> = {
+  ATIVO: 'Ativo',
+  EM_MANUTENCAO: 'Em manutenção',
+  INATIVO: 'Inativo',
+};
+
+const CLASSE_STATUS: Record<StatusOperacionalCampo, string> = {
+  ATIVO: 'text-green-dark',
+  EM_MANUTENCAO: 'text-warning',
+  INATIVO: 'text-danger',
+};
+
+type FiltroStatus = 'TODOS' | StatusOperacionalCampo;
+
+function TelaCamposPrefeituraPrototipo() {
   const [search, setSearch] = useState('');
   const [feedback, setFeedback] = useState('');
   const { state, toggleFieldStatus } = useEstadoOperacionalPrefeitura();
@@ -97,4 +124,294 @@ export function TelaCamposPrefeitura() {
       </div>
     </>
   );
+}
+
+function TelaCamposPrefeituraIntegrada() {
+  const prefeiturasApi = usePrefeiturasApi();
+  const camposApi = useCamposApi();
+  const { session, executarAutenticado } = useSessao();
+  const identidade = session?.account.id ?? null;
+
+  const [busca, setBusca] = useState('');
+  const [filtroStatus, setFiltroStatus] = useState<FiltroStatus>('TODOS');
+  const [prefeituraSelecionadaId, setPrefeituraSelecionadaId] = useState('');
+  const [estadoPrefeituras, setEstadoPrefeituras] = useState<{
+    identidade: string | null;
+    itens: PrefeituraDaConta[];
+    falhou: boolean;
+  }>({ identidade: null, itens: [], falhou: false });
+  const [estadoCampos, setEstadoCampos] = useState<{
+    municipioId: string | null;
+    itens: CampoResumo[];
+    falhou: boolean;
+  }>({ municipioId: null, itens: [], falhou: false });
+
+  useEffect(() => {
+    if (!identidade) return;
+    let ativo = true;
+    void executarAutenticado((accessToken) =>
+      prefeiturasApi.listarMinhasPrefeituras(accessToken, 1, 100),
+    ).then(
+      (pagina) => {
+        if (!ativo) return;
+        const ativas = pagina.itens.filter(
+          (item) => item.prefeitura.status === 'ATIVA',
+        );
+        const lista = ativas.length > 0 ? ativas : pagina.itens;
+        setEstadoPrefeituras({ identidade, itens: lista, falhou: false });
+        setPrefeituraSelecionadaId(
+          (atual) => atual || lista[0]?.prefeitura.id || '',
+        );
+      },
+      () => {
+        if (!ativo) return;
+        setEstadoPrefeituras({ identidade, itens: [], falhou: true });
+      },
+    );
+    return () => {
+      ativo = false;
+    };
+  }, [executarAutenticado, identidade, prefeiturasApi]);
+
+  const prefeiturasCarregadas = estadoPrefeituras.identidade === identidade;
+  const prefeituras = prefeiturasCarregadas ? estadoPrefeituras.itens : [];
+  const falhouPrefeituras = prefeiturasCarregadas && estadoPrefeituras.falhou;
+  const prefeituraAtual =
+    prefeituras.find(
+      (item) => item.prefeitura.id === prefeituraSelecionadaId,
+    ) ??
+    prefeituras[0] ??
+    null;
+  const municipioId = prefeituraAtual?.prefeitura.municipio.id ?? null;
+
+  useEffect(() => {
+    if (!municipioId) return;
+    let ativo = true;
+    void Promise.all(
+      STATUS_OPERACIONAIS.map((statusOperacional) =>
+        camposApi.listarCampos({
+          municipioId,
+          statusOperacional,
+          pagina: 1,
+          tamanho: 100,
+        }),
+      ),
+    ).then(
+      (paginas) => {
+        if (!ativo) return;
+        const mapa = new Map<string, CampoResumo>();
+        for (const pagina of paginas) {
+          for (const campo of pagina.itens) {
+            mapa.set(campo.id, campo);
+          }
+        }
+        const ordenados = Array.from(mapa.values()).sort((a, b) =>
+          a.nome.localeCompare(b.nome, 'pt-BR'),
+        );
+        setEstadoCampos({ municipioId, itens: ordenados, falhou: false });
+      },
+      () => {
+        if (!ativo) return;
+        setEstadoCampos({ municipioId, itens: [], falhou: true });
+      },
+    );
+    return () => {
+      ativo = false;
+    };
+  }, [camposApi, municipioId]);
+
+  const carregandoCampos =
+    Boolean(municipioId) && estadoCampos.municipioId !== municipioId;
+  const falhouCampos =
+    Boolean(municipioId) &&
+    estadoCampos.municipioId === municipioId &&
+    estadoCampos.falhou;
+  const camposDoMunicipio =
+    municipioId && estadoCampos.municipioId === municipioId
+      ? estadoCampos.itens
+      : [];
+
+  const termo = busca.trim().toLowerCase();
+  const camposFiltrados = camposDoMunicipio.filter((campo) => {
+    const statusOk =
+      filtroStatus === 'TODOS' || campo.statusOperacional === filtroStatus;
+    const textoOk =
+      !termo || `${campo.nome} ${campo.endereco}`.toLowerCase().includes(termo);
+    return statusOk && textoOk;
+  });
+
+  const subtitulo = prefeituraAtual
+    ? `${prefeituraAtual.prefeitura.nomeOficial} · ${prefeituraAtual.prefeitura.municipio.nome}/${prefeituraAtual.prefeitura.municipio.uf}`
+    : 'Infraestrutura esportiva vinculada ao seu município';
+
+  return (
+    <>
+      <CabecalhoPagina
+        title="Campos cadastrados"
+        subtitle={subtitulo}
+        actions={
+          <Button variant="campoOutline" tone="navy" className="py-2.5" asChild>
+            <Link href="/prefeitura/campos/novo">
+              <Plus className="h-4 w-4" aria-hidden="true" /> Novo campo
+            </Link>
+          </Button>
+        }
+      />
+
+      {!prefeiturasCarregadas && !falhouPrefeituras ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          Carregando seus vínculos institucionais...
+        </p>
+      ) : null}
+
+      {falhouPrefeituras ? (
+        <EstadoRecurso
+          kind="error"
+          title="Não foi possível carregar sua Prefeitura"
+          description="Tente novamente em alguns instantes para consultar os campos municipais."
+        />
+      ) : null}
+
+      {prefeiturasCarregadas &&
+      !falhouPrefeituras &&
+      prefeituras.length === 0 ? (
+        <EstadoRecurso
+          kind="empty"
+          title="Nenhuma Prefeitura vinculada"
+          description="Sua conta não possui vínculo institucional municipal para listar campos."
+        />
+      ) : null}
+
+      {prefeituraAtual ? (
+        <div className="space-y-5">
+          {prefeituras.length > 1 ? (
+            <div className="max-w-md">
+              <label
+                htmlFor="prefeitura-campos"
+                className="text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase"
+              >
+                Prefeitura
+              </label>
+              <select
+                id="prefeitura-campos"
+                value={prefeituraAtual.prefeitura.id}
+                onChange={(event) =>
+                  setPrefeituraSelecionadaId(event.target.value)
+                }
+                className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+              >
+                {prefeituras.map((vinculo) => (
+                  <option key={vinculo.membroId} value={vinculo.prefeitura.id}>
+                    {vinculo.prefeitura.nomeOficial} (
+                    {vinculo.prefeitura.municipio.nome}/
+                    {vinculo.prefeitura.municipio.uf})
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
+
+          <div className="grid gap-3 border-y border-border py-4 sm:grid-cols-[minmax(0,1fr)_14rem] sm:items-center">
+            <BarraBusca
+              placeholder="Buscar campo por nome ou endereço"
+              value={busca}
+              onChange={setBusca}
+            />
+            <div>
+              <label htmlFor="filtro-status-campo" className="sr-only">
+                Filtrar por estado operacional
+              </label>
+              <select
+                id="filtro-status-campo"
+                aria-label="Filtrar por estado operacional"
+                value={filtroStatus}
+                onChange={(event) =>
+                  setFiltroStatus(event.target.value as FiltroStatus)
+                }
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+              >
+                <option value="TODOS">Todos os estados</option>
+                <option value="ATIVO">Ativos</option>
+                <option value="EM_MANUTENCAO">Em manutenção</option>
+                <option value="INATIVO">Inativos</option>
+              </select>
+            </div>
+          </div>
+
+          {carregandoCampos ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              Carregando campos do município...
+            </p>
+          ) : null}
+
+          {falhouCampos ? (
+            <EstadoRecurso
+              kind="error"
+              title="Não foi possível carregar os campos do município"
+              description="Tente novamente em alguns instantes."
+            />
+          ) : null}
+
+          {!carregandoCampos &&
+          !falhouCampos &&
+          camposFiltrados.length === 0 ? (
+            <EstadoRecurso
+              kind="empty"
+              title="Nenhum campo encontrado"
+              description={
+                camposDoMunicipio.length === 0
+                  ? 'Nenhum campo foi cadastrado para este município até o momento.'
+                  : 'Nenhum campo corresponde aos filtros informados.'
+              }
+            />
+          ) : null}
+
+          {!carregandoCampos && !falhouCampos && camposFiltrados.length > 0 ? (
+            <div className="divide-y divide-border border-y border-border">
+              {camposFiltrados.map((campo) => (
+                <article
+                  key={campo.id}
+                  aria-label={campo.nome}
+                  className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0 flex-1">
+                    <h2 className="truncate font-display text-xl font-semibold text-foreground">
+                      {campo.nome}
+                    </h2>
+                    <p className="mt-0.5 text-sm text-muted-foreground">
+                      {campo.endereco} · {campo.municipio.nome}/
+                      {campo.municipio.uf}
+                    </p>
+                    <p
+                      className={`mt-1 text-xs font-semibold tracking-[0.06em] uppercase ${CLASSE_STATUS[campo.statusOperacional]}`}
+                    >
+                      {ROTULO_STATUS[campo.statusOperacional]}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button variant="campoOutline" tone="navy" asChild>
+                      <Link href={`/prefeitura/campos/${campo.id}`}>
+                        Gerenciar campo
+                      </Link>
+                    </Button>
+                    <Button variant="campoOutline" tone="green" asChild>
+                      <Link href={`/campos/${campo.id}`}>Página pública</Link>
+                    </Button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+export function TelaCamposPrefeitura() {
+  const modo = useModoAplicacao();
+  if (modo === 'integrado') {
+    return <TelaCamposPrefeituraIntegrada />;
+  }
+  return <TelaCamposPrefeituraPrototipo />;
 }

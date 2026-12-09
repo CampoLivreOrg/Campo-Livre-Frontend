@@ -149,6 +149,7 @@ export class AutenticacaoHttp implements AutenticacaoApi {
     return this.client.request('/minha-conta/senha', {
       method: 'PUT',
       accessToken,
+      credentials: 'include',
       body: input,
     });
   }

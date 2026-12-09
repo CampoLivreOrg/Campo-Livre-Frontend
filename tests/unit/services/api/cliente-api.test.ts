@@ -110,4 +110,70 @@ describe('ClienteApi', () => {
       },
     });
   });
+
+  it('baixa binário autenticado via requestBlob extraindo filename do Content-Disposition', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(new Uint8Array([0x25, 0x50, 0x44, 0x46]), {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/pdf',
+          'Content-Disposition': 'attachment; filename="sumula-partida-1.pdf"',
+        },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const client = new ClienteApi('https://api.campolivre.test/api/v1');
+    const resultado = await client.requestBlob(
+      '/partidas/partida-1/sumula/pdf/conteudo',
+      { accessToken: 'token-pdf' },
+    );
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.campolivre.test/api/v1/partidas/partida-1/sumula/pdf/conteudo',
+      expect.objectContaining({
+        method: 'GET',
+        headers: expect.objectContaining({
+          Accept: 'application/pdf',
+          Authorization: 'Bearer token-pdf',
+        }),
+      }),
+    );
+    expect(resultado.filename).toBe('sumula-partida-1.pdf');
+    expect(resultado.blob.size).toBe(4);
+    expect(resultado.blob.type).toBe('application/pdf');
+  });
+
+  it('converte erro HTTP de requestBlob em ErroApi com Problem Details', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            title: 'PDF ainda não gerado',
+            status: 409,
+            codigo: 'PDF_AINDA_NAO_GERADO',
+            detail: 'Aguarde o processamento da súmula.',
+          }),
+          {
+            status: 409,
+            headers: { 'Content-Type': 'application/problem+json' },
+          },
+        ),
+      ),
+    );
+    const client = new ClienteApi('https://api.campolivre.test/api/v1');
+
+    await expect(
+      client.requestBlob('/partidas/partida-1/sumula/pdf/conteudo', {
+        accessToken: 'token-pdf',
+      }),
+    ).rejects.toMatchObject({
+      name: 'ErroApi',
+      problem: {
+        status: 409,
+        codigo: 'PDF_AINDA_NAO_GERADO',
+      },
+    });
+  });
 });

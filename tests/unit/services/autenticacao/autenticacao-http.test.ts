@@ -174,7 +174,7 @@ describe('AutenticacaoHttp', () => {
     });
   });
 
-  it('altera a senha da conta autenticada e envia o Bearer', async () => {
+  it('altera a senha da conta autenticada enviando Bearer e credentials include', async () => {
     const request = vi.fn().mockResolvedValue({
       senhaAlterada: true,
       sessoesRevogadas: true,
@@ -190,6 +190,7 @@ describe('AutenticacaoHttp', () => {
     expect(request).toHaveBeenCalledWith('/minha-conta/senha', {
       method: 'PUT',
       accessToken: 'access-token',
+      credentials: 'include',
       body: { senhaAtual: 'senha-atual', novaSenha: 'nova-senha' },
     });
   });

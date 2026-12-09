@@ -7,6 +7,7 @@ import { EstadoRecurso } from '@/components/layout/estado-recurso';
 import { useTimesApi } from '@/contexts/times-api';
 import { useSessao } from '@/hooks/use-sessao';
 import type { PaginaTimesDaConta } from '@/types/api/times';
+import { normalizarUrlMidia } from '@/utils/url-midia';
 
 export function ConteudoMeusTimes() {
   const api = useTimesApi();
@@ -72,28 +73,46 @@ export function ConteudoMeusTimes() {
         Equipes às quais sua conta está vinculada como atleta ou capitão.
       </p>
       <div className="mt-4 divide-y divide-border border-y border-border">
-        {pagina.itens.map((vinculo) => (
-          <Link
-            key={vinculo.membroId}
-            href={
-              vinculo.funcao === 'CAPITAO'
-                ? `/atleta/time/${vinculo.time.id}`
-                : `/times/${vinculo.time.id}`
-            }
-            className="flex items-center justify-between gap-4 py-4 text-sm hover:text-green-dark"
-          >
-            <span>
-              <strong className="block text-base">{vinculo.time.nome}</strong>
-              <span className="text-muted-foreground">
-                {vinculo.time.sigla} ·{' '}
-                {vinculo.funcao === 'CAPITAO' ? 'Capitão' : 'Atleta'}
+        {pagina.itens.map((vinculo) => {
+          const escudoUrl = normalizarUrlMidia(vinculo.time.escudoUrl);
+          return (
+            <Link
+              key={vinculo.membroId}
+              href={
+                vinculo.funcao === 'CAPITAO'
+                  ? `/atleta/time/${vinculo.time.id}`
+                  : `/times/${vinculo.time.id}`
+              }
+              className="flex items-center justify-between gap-4 py-4 text-sm hover:text-green-dark"
+            >
+              <span className="flex items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-green-dark font-display text-sm font-bold text-white">
+                  {escudoUrl ? (
+                    <img
+                      src={escudoUrl}
+                      alt=""
+                      className="h-full w-full rounded-md object-cover"
+                    />
+                  ) : (
+                    vinculo.time.sigla.slice(0, 3)
+                  )}
+                </span>
+                <span>
+                  <strong className="block text-base">
+                    {vinculo.time.nome}
+                  </strong>
+                  <span className="text-muted-foreground">
+                    {vinculo.time.sigla} ·{' '}
+                    {vinculo.funcao === 'CAPITAO' ? 'Capitão' : 'Atleta'}
+                  </span>
+                </span>
               </span>
-            </span>
-            <span className="font-semibold">
-              {vinculo.time.status === 'ATIVO' ? 'Acessar' : 'Desativado'}
-            </span>
-          </Link>
-        ))}
+              <span className="font-semibold">
+                {vinculo.time.status === 'ATIVO' ? 'Acessar' : 'Desativado'}
+              </span>
+            </Link>
+          );
+        })}
       </div>
     </section>
   ) : null;

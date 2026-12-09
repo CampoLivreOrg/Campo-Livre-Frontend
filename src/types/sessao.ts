@@ -57,6 +57,7 @@ export type ValorContextoSessao = {
   ) => Promise<T>;
   recarregarMinhaConta: () => Promise<MinhaConta>;
   reconciliarVinculosTimes: (vinculos: VinculoTimeSessao[]) => void;
+  reconciliarVinculosPrefeituras: (prefeituraIds: string[]) => void;
   linkTeam: (teamId: string) => void;
   createTeam: (input: Omit<VinculoTimeCriado, 'id' | 'role'>) => string;
   enableOrganizer: () => Promise<void>;

@@ -20,6 +20,7 @@ function rotaIntegrada(pathname: string): boolean {
     /^\/partidas\/[^/]+$/.test(pathname) ||
     /^\/convites-time\/[^/]+$/.test(pathname) ||
     /^\/convites-prefeitura\/[^/]+$/.test(pathname) ||
+    /^\/convites-campeonato\/[^/]+$/.test(pathname) ||
     pathname === '/times' ||
     pathname === '/campos'
   )

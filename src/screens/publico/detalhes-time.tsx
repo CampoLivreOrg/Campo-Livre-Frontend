@@ -9,6 +9,7 @@ import { Iniciais } from '@/components/layout/iniciais';
 import { Button } from '@/components/ui/button';
 import { useTimesApi } from '@/contexts/times-api';
 import type { PaginaElenco, TimeDetalhado } from '@/types/api/times';
+import { normalizarUrlMidia } from '@/utils/url-midia';
 
 function anoEntrada(valor: string): string {
   return new Intl.DateTimeFormat('pt-BR', { year: 'numeric' }).format(
@@ -76,6 +77,7 @@ export function TelaDetalhesTime() {
   }
 
   const { detalhe, elenco } = estado;
+  const escudoUrl = normalizarUrlMidia(detalhe.escudoUrl);
   return (
     <div className="mx-auto w-full max-w-[1100px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
       <DestaquePagina
@@ -84,6 +86,15 @@ export function TelaDetalhesTime() {
         description={
           detalhe.descricao ??
           'Projeção esportiva pública do time, sem contatos ou dados pessoais.'
+        }
+        action={
+          escudoUrl ? (
+            <img
+              src={escudoUrl}
+              alt={`Escudo de ${detalhe.nome}`}
+              className="h-16 w-16 rounded-md border border-white/25 bg-card object-cover sm:h-20 sm:w-20"
+            />
+          ) : undefined
         }
       />
 
@@ -100,25 +111,36 @@ export function TelaDetalhesTime() {
           </p>
 
           <div className="mt-5 grid gap-3">
-            {elenco.itens.map((atleta) => (
-              <article
-                key={atleta.membroId}
-                className="flex items-center gap-3 border-l-2 border-green-mid py-2 pl-3"
-              >
-                <div role="img" aria-label={`Foto de ${atleta.nome}`}>
-                  <Iniciais name={atleta.nome} className="h-10 w-10" />
-                </div>
-                <div className="text-sm">
-                  <h3 className="font-semibold">{atleta.nome}</h3>
-                  <p className="text-muted-foreground">
-                    {atleta.funcao === 'CAPITAO' ? 'Capitão' : 'Atleta'} · desde{' '}
-                    {anoEntrada(atleta.entrouEm)} ·{' '}
-                    {atleta.estatisticas.partidas} partidas ·{' '}
-                    {atleta.estatisticas.gols} gols
-                  </p>
-                </div>
-              </article>
-            ))}
+            {elenco.itens.map((atleta) => {
+              const fotoUrl = normalizarUrlMidia(atleta.fotoUrl);
+              return (
+                <article
+                  key={atleta.membroId}
+                  className="flex items-center gap-3 border-l-2 border-green-mid py-2 pl-3"
+                >
+                  {fotoUrl ? (
+                    <img
+                      src={fotoUrl}
+                      alt={`Foto de ${atleta.nome}`}
+                      className="h-10 w-10 rounded-md border border-border object-cover"
+                    />
+                  ) : (
+                    <div role="img" aria-label={`Foto de ${atleta.nome}`}>
+                      <Iniciais name={atleta.nome} className="h-10 w-10" />
+                    </div>
+                  )}
+                  <div className="text-sm">
+                    <h3 className="font-semibold">{atleta.nome}</h3>
+                    <p className="text-muted-foreground">
+                      {atleta.funcao === 'CAPITAO' ? 'Capitão' : 'Atleta'} ·
+                      desde {anoEntrada(atleta.entrouEm)} ·{' '}
+                      {atleta.estatisticas.partidas} partidas ·{' '}
+                      {atleta.estatisticas.gols} gols
+                    </p>
+                  </div>
+                </article>
+              );
+            })}
             {elenco.itens.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 Nenhum membro ativo disponível nesta projeção.
