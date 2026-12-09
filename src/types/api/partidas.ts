@@ -412,8 +412,16 @@ export type AgendamentoPartidaInput = {
   versaoEsperada: number;
 };
 
+export type CategoriaAdiamento =
+  | 'CLIMA'
+  | 'CONDICAO_CAMPO'
+  | 'INDISPONIBILIDADE_LOGISTICA'
+  | 'DECISAO_ADMINISTRATIVA'
+  | 'FORCA_MAIOR';
+
 export type AdiamentoPartidaInput = {
   motivo: string;
+  categoriaPublica?: CategoriaAdiamento;
   confirmacao: true;
   versaoEsperada: number;
 };
@@ -442,12 +450,7 @@ export type PartidaAdiada = {
   partidaId: string;
   estado: 'ADIADA';
   agendamento: { inicioEm: null; campo: null; versao: number };
-  categoriaPublica:
-    | 'CLIMA'
-    | 'CONDICAO_CAMPO'
-    | 'INDISPONIBILIDADE_LOGISTICA'
-    | 'DECISAO_ADMINISTRATIVA'
-    | 'FORCA_MAIOR';
+  categoriaPublica: CategoriaAdiamento;
   adiadaEm: string;
 };
 

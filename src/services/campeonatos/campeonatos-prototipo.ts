@@ -134,6 +134,10 @@ export class CampeonatosPrototipo implements CampeonatosApi {
     ResultadoMaterializacaoMataMata
   >();
   private readonly fasesPorCampeonato = new Map<string, ConfiguracaoFase[]>();
+  private readonly criteriosDesempatePorFase = new Map<
+    string,
+    CriterioDesempate[]
+  >();
   private readonly convitesPorCampeonato = new Map<
     string,
     ConviteCampeonatoEnviado[]
@@ -453,10 +457,19 @@ export class CampeonatosPrototipo implements CampeonatosApi {
       configuracao: {
         limiteTimes: 32,
         limiteAtletasPorTime: regulamento?.limiteAtletasPorTime ?? 25,
-        quantidadeTurnos: 1,
+        quantidadeTurnos:
+          this.fasesPorCampeonato.get(campeonatoId)?.[0]?.turnos ===
+          'TURNO_E_RETORNO'
+            ? 2
+            : 1,
         versao: 3,
         valida: pendencias.length === 0,
         pendencias,
+        regulamentoTexto: regulamento?.regulamentoTexto ?? null,
+        permiteWo: regulamento?.permiteWo ?? true,
+        criterioBye: regulamento?.criterioBye ?? 'ORDEM_INSCRICAO',
+        placarWoMandante: regulamento?.placarWoMandante ?? 3,
+        placarWoVisitante: regulamento?.placarWoVisitante ?? 0,
       },
       autoridade: {
         funcao: responsavel ? 'RESPONSAVEL' : 'ORGANIZADOR',
@@ -626,6 +639,9 @@ export class CampeonatosPrototipo implements CampeonatosApi {
     criterios: CriterioDesempate[],
   ) {
     this.autorizarOperacao(campeonatoId, accessToken, 'CONFIGURAR_ESTRUTURA');
+    this.criteriosDesempatePorFase.set(`${campeonatoId}:${faseId}`, [
+      ...criterios,
+    ]);
     return { faseId, criterios };
   }
 
@@ -1314,28 +1330,41 @@ export class CampeonatosPrototipo implements CampeonatosApi {
     return {
       campeonatoId,
       versaoConfiguracao: 3,
-      fases: fases.map((fase) => ({
-        faseId: `${campeonatoId}-fase-${fase.ordem}`,
-        nome: fase.nome,
-        ordem: fase.ordem,
-        tipo: fase.tipo,
-        quantidadeTurnos:
-          fase.turnos === 'TURNO_E_RETORNO' ? 2 : fase.turnos ? 1 : null,
-        classificadosPorGrupo: fase.classificadosPorGrupo,
-        grupos: Array.from(
-          { length: fase.quantidadeGrupos ?? 0 },
-          (_, indice) => ({
-            grupoId: `${campeonatoId}-fase-${fase.ordem}-grupo-${indice + 1}`,
-            nome: `Grupo ${String.fromCharCode(65 + indice)}`,
-            ordem: indice + 1,
-          }),
-        ),
-        statusMaterializacao: materializadas.has(
-          `${campeonatoId}-fase-${fase.ordem}`,
-        )
-          ? ('GERADA' as const)
-          : ('NAO_GERADA' as const),
-      })),
+      fases: fases.map((fase) => {
+        const faseId = `${campeonatoId}-fase-${fase.ordem}`;
+        return {
+          faseId,
+          nome: fase.nome,
+          ordem: fase.ordem,
+          tipo: fase.tipo,
+          quantidadeTurnos:
+            fase.turnos === 'TURNO_E_RETORNO' ? 2 : fase.turnos ? 1 : null,
+          turnos: fase.turnos,
+          pontosVitoria: fase.pontosVitoria,
+          pontosEmpate: fase.pontosEmpate,
+          pontosDerrota: fase.pontosDerrota,
+          quantidadeGrupos: fase.quantidadeGrupos,
+          classificadosPorGrupo: fase.classificadosPorGrupo,
+          numeroPartidasConfronto: fase.numeroPartidasConfronto,
+          permiteProrrogacao: Boolean(fase.permiteProrrogacao),
+          permitePenaltis: Boolean(fase.permitePenaltis),
+          golDeOuro: Boolean(fase.golDeOuro),
+          criteriosDesempate:
+            this.criteriosDesempatePorFase.get(`${campeonatoId}:${faseId}`) ??
+            [],
+          grupos: Array.from(
+            { length: fase.quantidadeGrupos ?? 0 },
+            (_, indice) => ({
+              grupoId: `${campeonatoId}-fase-${fase.ordem}-grupo-${indice + 1}`,
+              nome: `Grupo ${String.fromCharCode(65 + indice)}`,
+              ordem: indice + 1,
+            }),
+          ),
+          statusMaterializacao: materializadas.has(faseId)
+            ? ('GERADA' as const)
+            : ('NAO_GERADA' as const),
+        };
+      }),
     };
   }
 

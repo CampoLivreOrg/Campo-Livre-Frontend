@@ -89,6 +89,11 @@ export type DetalheAdministrativoCampeonato = {
     versao: number;
     valida: boolean;
     pendencias: string[];
+    regulamentoTexto?: string | null;
+    permiteWo?: boolean;
+    criterioBye?: ConfiguracaoRegulamento['criterioBye'] | null;
+    placarWoMandante?: number | null;
+    placarWoVisitante?: number | null;
   };
   autoridade: {
     funcao: 'RESPONSAVEL' | 'ORGANIZADOR';
@@ -301,7 +306,17 @@ export type FasesPersistidasCampeonato = {
     ordem: number;
     tipo: 'PONTOS_CORRIDOS' | 'GRUPOS' | 'MATA_MATA';
     quantidadeTurnos: number | null;
+    turnos?: 'TURNO_UNICO' | 'TURNO_E_RETORNO' | null;
+    pontosVitoria?: number | null;
+    pontosEmpate?: number | null;
+    pontosDerrota?: number | null;
+    quantidadeGrupos?: number | null;
     classificadosPorGrupo: number | null;
+    numeroPartidasConfronto?: number | null;
+    permiteProrrogacao?: boolean;
+    permitePenaltis?: boolean;
+    golDeOuro?: boolean;
+    criteriosDesempate?: CriterioDesempate[];
     grupos: Array<{ grupoId: string; nome: string; ordem: number }>;
     statusMaterializacao: 'NAO_GERADA' | 'GERADA';
   }>;

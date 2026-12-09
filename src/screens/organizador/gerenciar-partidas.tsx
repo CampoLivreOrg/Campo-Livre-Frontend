@@ -21,6 +21,7 @@ import { usePartidasApi } from '@/contexts/partidas-api';
 import { useSessao } from '@/hooks/use-sessao';
 import { carregarPartidasAdministrativas } from '@/services/partidas/carregar-partidas-administrativas';
 import type {
+  CategoriaAdiamento,
   DetalheAdministrativoPartida,
   ItemAgendaPartida,
   RegistroWo,
@@ -87,6 +88,8 @@ export function TelaGerenciarPartidas({
   const [autorizacaoExternaConfirmada, setAutorizacaoExternaConfirmada] =
     useState(false);
   const [motivo, setMotivo] = useState('');
+  const [categoriaAdiamento, setCategoriaAdiamento] =
+    useState<CategoriaAdiamento>('FORCA_MAIOR');
   const [categoriaCancelamento, setCategoriaCancelamento] =
     useState<CategoriaCancelamento>('DECISAO_ADMINISTRATIVA');
   const [enviando, setEnviando] = useState(false);
@@ -134,6 +137,7 @@ export function TelaGerenciarPartidas({
     setCampoId(detalhe.agendamento.campoId ?? partida.campo?.id ?? '');
     setAutorizacaoExternaConfirmada(false);
     setMotivo('');
+    setCategoriaAdiamento('FORCA_MAIOR');
     setCategoriaCancelamento('DECISAO_ADMINISTRATIVA');
     setFeedback('');
     setOperacao({ tipo, partidaId: partida.partidaId });
@@ -238,6 +242,7 @@ export function TelaGerenciarPartidas({
       setCampoId('');
       setAutorizacaoExternaConfirmada(false);
       setMotivo('');
+      setCategoriaAdiamento('FORCA_MAIOR');
       setCategoriaCancelamento('DECISAO_ADMINISTRATIVA');
       setEnviando(false);
       setFeedback('');
@@ -584,6 +589,34 @@ export function TelaGerenciarPartidas({
                 </span>
               </label>
             ) : null}
+            {operacao.tipo === 'ADIAR' ? (
+              <label
+                className="mt-4 block text-sm font-semibold"
+                htmlFor="categoria-adiamento"
+              >
+                Categoria pública
+                <select
+                  id="categoria-adiamento"
+                  className="mt-2 h-10 w-full rounded-md border border-input bg-background px-3"
+                  value={categoriaAdiamento}
+                  onChange={(event) =>
+                    setCategoriaAdiamento(
+                      event.target.value as CategoriaAdiamento,
+                    )
+                  }
+                >
+                  <option value="FORCA_MAIOR">Força maior</option>
+                  <option value="CLIMA">Clima</option>
+                  <option value="CONDICAO_CAMPO">Condição do campo</option>
+                  <option value="INDISPONIBILIDADE_LOGISTICA">
+                    Indisponibilidade logística
+                  </option>
+                  <option value="DECISAO_ADMINISTRATIVA">
+                    Decisão administrativa
+                  </option>
+                </select>
+              </label>
+            ) : null}
             {operacao.tipo === 'CANCELAR' ? (
               <label
                 className="mt-4 block text-sm font-semibold"
@@ -663,6 +696,7 @@ export function TelaGerenciarPartidas({
                             accessToken,
                             {
                               motivo: motivo.trim(),
+                              categoriaPublica: categoriaAdiamento,
                               confirmacao: true,
                               versaoEsperada: detalhe.agendamento.versao,
                             },

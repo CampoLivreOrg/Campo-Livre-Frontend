@@ -202,8 +202,8 @@ describe('workspace administrativo recuperável', () => {
       await screen.findByRole('heading', { name: 'Regulamento' }),
     ).toBeVisible();
     expect(
-      screen.getByText(/substitui integralmente o regulamento/i),
-    ).toBeVisible();
+      screen.queryByText(/substitui integralmente o regulamento/i),
+    ).toBeNull();
 
     fireEvent.change(screen.getByLabelText('Texto do regulamento'), {
       target: { value: 'Regulamento oficial atualizado da copa.' },
@@ -239,6 +239,86 @@ describe('workspace administrativo recuperável', () => {
           'CONFRONTO_DIRETO',
           'ORDEM_INSCRICAO',
         ],
+      ),
+    );
+  });
+
+  it('pré-preenche regulamento, parâmetros de WO/bye e critérios de desempate salvos', async () => {
+    api.consultarAdministracao.mockResolvedValueOnce({
+      ...(await api.consultarAdministracao()),
+      configuracao: {
+        limiteTimes: 16,
+        limiteAtletasPorTime: 22,
+        quantidadeTurnos: 2,
+        versao: 4,
+        valida: true,
+        pendencias: [],
+        regulamentoTexto: 'Regulamento persistido pela API.',
+        permiteWo: true,
+        criterioBye: 'SORTEIO',
+        placarWoMandante: 2,
+        placarWoVisitante: 0,
+      },
+    });
+    api.consultarFases.mockResolvedValueOnce({
+      campeonatoId: '1',
+      versaoConfiguracao: 4,
+      fases: [
+        {
+          faseId: 'fase-1',
+          nome: 'Fase única',
+          ordem: 1,
+          tipo: 'PONTOS_CORRIDOS',
+          quantidadeTurnos: 2,
+          turnos: 'TURNO_E_RETORNO',
+          pontosVitoria: 3,
+          pontosEmpate: 1,
+          pontosDerrota: 0,
+          quantidadeGrupos: null,
+          classificadosPorGrupo: null,
+          numeroPartidasConfronto: null,
+          permiteProrrogacao: false,
+          permitePenaltis: false,
+          golDeOuro: false,
+          criteriosDesempate: [
+            'PONTOS',
+            'SALDO_GOLS',
+            'VITORIAS',
+            'ORDEM_INSCRICAO',
+          ],
+          grupos: [],
+          statusMaterializacao: 'NAO_GERADA',
+        },
+      ],
+    });
+
+    render(
+      <TelaVisaoGeralCampeonato campeonatoId="1" secaoAtiva="regulamento" />,
+    );
+
+    expect(await screen.findByLabelText('Texto do regulamento')).toHaveValue(
+      'Regulamento persistido pela API.',
+    );
+    expect(screen.getByLabelText('Limite de atletas por time')).toHaveValue(22);
+    expect(
+      screen.getByLabelText('Critério de bye (chave incompleta)'),
+    ).toHaveValue('SORTEIO');
+    expect(screen.getByLabelText('Placar WO (mandante vencedor)')).toHaveValue(
+      2,
+    );
+    expect(screen.getByLabelText('Placar WO (visitante perdedor)')).toHaveValue(
+      0,
+    );
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Salvar critérios de desempate' }),
+    );
+    await waitFor(() =>
+      expect(api.configurarCriteriosDesempate).toHaveBeenCalledWith(
+        '1',
+        'fase-1',
+        'token',
+        ['PONTOS', 'SALDO_GOLS', 'VITORIAS', 'ORDEM_INSCRICAO'],
       ),
     );
   });

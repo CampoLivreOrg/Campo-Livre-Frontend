@@ -370,7 +370,7 @@ describe('administração de partidas pela API', () => {
     );
   });
 
-  it('adia usando motivo, confirmação e versão administrativa', async () => {
+  it('adia usando motivo, categoria pública, confirmação e versão administrativa', async () => {
     api.consultarAdministracao.mockResolvedValue({
       ...detalhe,
       operacoesPermitidas: ['ADIAR'],
@@ -381,6 +381,9 @@ describe('administração de partidas pela API', () => {
     fireEvent.click(
       await screen.findByRole('button', { name: 'Adiar partida partida-uuid' }),
     );
+    const selectCategoria = screen.getByLabelText('Categoria pública');
+    expect(selectCategoria).toHaveValue('FORCA_MAIOR');
+    fireEvent.change(selectCategoria, { target: { value: 'CLIMA' } });
     fireEvent.change(screen.getByLabelText('Motivo da operação'), {
       target: { value: 'Chuva forte' },
     });
@@ -394,6 +397,7 @@ describe('administração de partidas pela API', () => {
         'token-administrativo',
         {
           motivo: 'Chuva forte',
+          categoriaPublica: 'CLIMA',
           confirmacao: true,
           versaoEsperada: 7,
         },

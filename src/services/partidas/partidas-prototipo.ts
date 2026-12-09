@@ -780,7 +780,7 @@ export class PartidasPrototipo implements PartidasApi {
         campo: null,
         versao: partida.agendamento.versao,
       },
-      categoriaPublica: 'DECISAO_ADMINISTRATIVA',
+      categoriaPublica: input.categoriaPublica ?? 'FORCA_MAIOR',
       adiadaEm: partida.atualizadoEm,
     };
   }

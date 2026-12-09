@@ -8,12 +8,25 @@ export type OpcoesEstruturaCampeonato = {
   quantidadeGrupos: number;
   classificadosPorGrupo: number;
   numeroPartidasConfronto: 1 | 2;
+  pontosVitoria?: number;
+  pontosEmpate?: number;
+  pontosDerrota?: number;
+  permiteProrrogacao?: boolean;
+  permitePenaltis?: boolean;
+  golDeOuro?: boolean;
 };
 
 export function criarFasesPadrao(
   formato: FormatoCampeonato,
   opcoes: OpcoesEstruturaCampeonato,
 ): ConfiguracaoFase[] {
+  const pontosVitoria = opcoes.pontosVitoria ?? 3;
+  const pontosEmpate = opcoes.pontosEmpate ?? 1;
+  const pontosDerrota = opcoes.pontosDerrota ?? 0;
+  const permiteProrrogacao = opcoes.permiteProrrogacao ?? true;
+  const permitePenaltis = opcoes.permitePenaltis ?? true;
+  const golDeOuro = opcoes.golDeOuro ?? false;
+
   if (formato === 'MATA_MATA') {
     return [
       {
@@ -27,9 +40,9 @@ export function criarFasesPadrao(
         quantidadeGrupos: null,
         classificadosPorGrupo: null,
         numeroPartidasConfronto: opcoes.numeroPartidasConfronto,
-        permiteProrrogacao: true,
-        permitePenaltis: true,
-        golDeOuro: false,
+        permiteProrrogacao,
+        permitePenaltis,
+        golDeOuro,
       },
     ];
   }
@@ -41,9 +54,9 @@ export function criarFasesPadrao(
         tipo: 'GRUPOS',
         ordem: 1,
         turnos: opcoes.turnos,
-        pontosVitoria: 3,
-        pontosEmpate: 1,
-        pontosDerrota: 0,
+        pontosVitoria,
+        pontosEmpate,
+        pontosDerrota,
         quantidadeGrupos: opcoes.quantidadeGrupos,
         classificadosPorGrupo: opcoes.classificadosPorGrupo,
         numeroPartidasConfronto: null,
@@ -62,9 +75,9 @@ export function criarFasesPadrao(
         quantidadeGrupos: null,
         classificadosPorGrupo: null,
         numeroPartidasConfronto: opcoes.numeroPartidasConfronto,
-        permiteProrrogacao: true,
-        permitePenaltis: true,
-        golDeOuro: false,
+        permiteProrrogacao,
+        permitePenaltis,
+        golDeOuro,
       },
     ];
   }
@@ -75,9 +88,9 @@ export function criarFasesPadrao(
       tipo: 'PONTOS_CORRIDOS',
       ordem: 1,
       turnos: opcoes.turnos,
-      pontosVitoria: 3,
-      pontosEmpate: 1,
-      pontosDerrota: 0,
+      pontosVitoria,
+      pontosEmpate,
+      pontosDerrota,
       quantidadeGrupos: null,
       classificadosPorGrupo: null,
       numeroPartidasConfronto: null,

@@ -35,6 +35,82 @@ function formatoCanonico(formato: string): FormatoCampeonato {
     : (formato as FormatoCampeonato);
 }
 
+function fasesComParametrosCompletos(
+  fases: FasesPersistidasCampeonato['fases'],
+): boolean {
+  return (
+    fases.length > 0 &&
+    fases.every((fase) => {
+      if (fase.tipo === 'PONTOS_CORRIDOS') {
+        return (
+          fase.turnos != null &&
+          fase.pontosVitoria != null &&
+          fase.pontosEmpate != null &&
+          fase.pontosDerrota != null
+        );
+      }
+      if (fase.tipo === 'GRUPOS') {
+        return (
+          fase.turnos != null &&
+          fase.pontosVitoria != null &&
+          fase.pontosEmpate != null &&
+          fase.pontosDerrota != null &&
+          fase.quantidadeGrupos != null &&
+          fase.classificadosPorGrupo != null
+        );
+      }
+      return (
+        fase.numeroPartidasConfronto != null &&
+        typeof fase.permiteProrrogacao === 'boolean' &&
+        typeof fase.permitePenaltis === 'boolean' &&
+        typeof fase.golDeOuro === 'boolean'
+      );
+    })
+  );
+}
+
+function extrairOpcoesDasFases(
+  fases: FasesPersistidasCampeonato['fases'],
+  atuais: OpcoesEstruturaCampeonato,
+): OpcoesEstruturaCampeonato {
+  const faseClassificatoria = fases.find((fase) => fase.tipo !== 'MATA_MATA');
+  const faseGrupos = fases.find((fase) => fase.tipo === 'GRUPOS');
+  const faseMataMata = fases.find((fase) => fase.tipo === 'MATA_MATA');
+  return {
+    ...atuais,
+    turnos:
+      faseClassificatoria?.turnos ??
+      (faseClassificatoria?.quantidadeTurnos === 2
+        ? 'TURNO_E_RETORNO'
+        : faseClassificatoria?.quantidadeTurnos === 1
+          ? 'TURNO_UNICO'
+          : atuais.turnos),
+    quantidadeGrupos:
+      faseGrupos?.quantidadeGrupos ??
+      (faseGrupos?.grupos.length
+        ? faseGrupos.grupos.length
+        : atuais.quantidadeGrupos),
+    classificadosPorGrupo:
+      faseGrupos?.classificadosPorGrupo ?? atuais.classificadosPorGrupo,
+    numeroPartidasConfronto:
+      faseMataMata?.numeroPartidasConfronto === 2
+        ? 2
+        : faseMataMata?.numeroPartidasConfronto === 1
+          ? 1
+          : atuais.numeroPartidasConfronto,
+    pontosVitoria:
+      faseClassificatoria?.pontosVitoria ?? atuais.pontosVitoria ?? 3,
+    pontosEmpate: faseClassificatoria?.pontosEmpate ?? atuais.pontosEmpate ?? 1,
+    pontosDerrota:
+      faseClassificatoria?.pontosDerrota ?? atuais.pontosDerrota ?? 0,
+    permiteProrrogacao:
+      faseMataMata?.permiteProrrogacao ?? atuais.permiteProrrogacao ?? true,
+    permitePenaltis:
+      faseMataMata?.permitePenaltis ?? atuais.permitePenaltis ?? true,
+    golDeOuro: faseMataMata?.golDeOuro ?? atuais.golDeOuro ?? false,
+  };
+}
+
 export function TelaChaveamento({
   campeonatoId,
   incorporada = false,
@@ -139,27 +215,14 @@ export function TelaChaveamento({
           setFormato(formatoCanonico(detalhe.formato));
           setFasesPersistidas(fasesSalvas);
           setEditorFasesAberto(
-            fasesSalvas.fases.length === 0 || Boolean(experienciaDemonstrativa),
+            fasesSalvas.fases.length === 0 ||
+              fasesComParametrosCompletos(fasesSalvas.fases) ||
+              Boolean(experienciaDemonstrativa),
           );
-          const faseClassificatoria = fasesSalvas.fases.find(
-            (fase) => fase.tipo !== 'MATA_MATA',
-          );
-          const faseGrupos = fasesSalvas.fases.find(
-            (fase) => fase.tipo === 'GRUPOS',
-          );
-          if (faseClassificatoria || faseGrupos) {
-            setOpcoes((atuais) => ({
-              ...atuais,
-              turnos:
-                faseClassificatoria?.quantidadeTurnos === 2
-                  ? 'TURNO_E_RETORNO'
-                  : 'TURNO_UNICO',
-              quantidadeGrupos:
-                faseGrupos?.grupos.length ?? atuais.quantidadeGrupos,
-              classificadosPorGrupo:
-                faseGrupos?.classificadosPorGrupo ??
-                atuais.classificadosPorGrupo,
-            }));
+          if (fasesSalvas.fases.length > 0) {
+            setOpcoes((atuais) =>
+              extrairOpcoesDasFases(fasesSalvas.fases, atuais),
+            );
           }
           setDistribuicao(distribuicaoSalva);
           setEstruturaPersistida(estruturaSalva);
@@ -203,7 +266,8 @@ export function TelaChaveamento({
     campeonato.operacoesPermitidas.includes('GERAR_ESTRUTURA') &&
     campeonato.autoridade.permissoes.includes('CONFIGURAR_ESTRUTURA');
   const parametrosPersistidosIncompletos = Boolean(
-    fasesPersistidas?.fases.length,
+    fasesPersistidas?.fases.length &&
+    !fasesComParametrosCompletos(fasesPersistidas.fases),
   );
 
   return (
@@ -485,6 +549,11 @@ export function TelaChaveamento({
                   if (identidadeSessaoAtual.current !== identidadeDaOperacao)
                     return;
                   setFasesPersistidas(fasesAtualizadas);
+                  if (fasesAtualizadas.fases.length > 0) {
+                    setOpcoes((atuais) =>
+                      extrairOpcoesDasFases(fasesAtualizadas.fases, atuais),
+                    );
+                  }
                 } catch {
                   if (identidadeSessaoAtual.current === identidadeDaOperacao) {
                     setFeedback(
@@ -506,6 +575,19 @@ export function TelaChaveamento({
             {salvando ? 'Salvando estrutura...' : 'Salvar estrutura de fases'}
           </Button>
         </section>
+      ) : null}
+
+      {configuravel &&
+      podeConfigurar &&
+      !editorFasesAberto &&
+      (!parametrosPersistidosIncompletos || experienciaDemonstrativa) ? (
+        <Button
+          variant="campoOutline"
+          className="mb-7"
+          onClick={() => setEditorFasesAberto(true)}
+        >
+          Reeditar estrutura de fases
+        </Button>
       ) : null}
 
       {configuravel &&

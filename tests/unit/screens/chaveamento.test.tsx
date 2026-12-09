@@ -394,6 +394,67 @@ describe('estrutura do campeonato', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('desbloqueia a reedição e pré-preenche as fases no modo integrado quando a API retorna os parâmetros completos', async () => {
+    consultarFases.mockResolvedValueOnce({
+      campeonatoId: '4',
+      versaoConfiguracao: 4,
+      fases: [
+        {
+          faseId: 'fase-1',
+          nome: 'Fase de grupos',
+          ordem: 1,
+          tipo: 'GRUPOS',
+          quantidadeTurnos: 2,
+          turnos: 'TURNO_E_RETORNO',
+          pontosVitoria: 3,
+          pontosEmpate: 1,
+          pontosDerrota: 0,
+          quantidadeGrupos: 4,
+          classificadosPorGrupo: 2,
+          numeroPartidasConfronto: null,
+          permiteProrrogacao: false,
+          permitePenaltis: false,
+          golDeOuro: false,
+          criteriosDesempate: ['PONTOS', 'VITORIAS', 'ORDEM_INSCRICAO'],
+          grupos: [],
+          statusMaterializacao: 'NAO_GERADA',
+        },
+        {
+          faseId: 'fase-2',
+          nome: 'Mata-mata',
+          ordem: 2,
+          tipo: 'MATA_MATA',
+          quantidadeTurnos: null,
+          turnos: null,
+          pontosVitoria: null,
+          pontosEmpate: null,
+          pontosDerrota: null,
+          quantidadeGrupos: null,
+          classificadosPorGrupo: null,
+          numeroPartidasConfronto: 2,
+          permiteProrrogacao: true,
+          permitePenaltis: true,
+          golDeOuro: false,
+          criteriosDesempate: [],
+          grupos: [],
+          statusMaterializacao: 'NAO_GERADA',
+        },
+      ],
+    });
+    render(<TelaChaveamento campeonatoId="4" incorporada />);
+
+    expect(
+      await screen.findByRole('button', { name: 'Salvar estrutura de fases' }),
+    ).toBeVisible();
+    expect(screen.queryByText(/substituição bloqueada/i)).toBeNull();
+    expect(screen.getByLabelText('Turnos')).toHaveValue('TURNO_E_RETORNO');
+    expect(screen.getByLabelText('Quantidade de grupos')).toHaveValue(4);
+    expect(screen.getByLabelText('Classificados por grupo')).toHaveValue(2);
+    expect(
+      screen.getByLabelText('Partidas por confronto eliminatório'),
+    ).toHaveValue('2');
+  });
+
   it('permite revisar e substituir fases persistidas no protótipo', async () => {
     controle.prototipo = true;
     consultarFases.mockResolvedValueOnce({

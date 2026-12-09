@@ -128,16 +128,48 @@ export function TelaVisaoGeralCampeonato({
     identidadeSessaoAtual.current = identidadeSessao;
   }, [identidadeSessao]);
 
+  function aplicarDetalhe(detalhe: DetalheAdministrativoCampeonato) {
+    setCampeonato(detalhe);
+    setNome(detalhe.nome);
+    setInicio(detalhe.inicioPrevistoEm);
+    const configuracao = detalhe.configuracao;
+    setRegulamento(
+      configuracao.regulamentoTexto ?? detalhe.regulamentoTexto ?? '',
+    );
+    setLimiteAtletas(configuracao.limiteAtletasPorTime ?? 25);
+    setPermiteWo(configuracao.permiteWo ?? true);
+    setPlacarWoMandante(configuracao.placarWoMandante ?? 3);
+    setPlacarWoVisitante(configuracao.placarWoVisitante ?? 0);
+    setCriterioBye(configuracao.criterioBye ?? 'ORDEM_INSCRICAO');
+  }
+
+  function hidratarCriteriosFase(
+    fase: FasesPersistidasCampeonato['fases'][number] | undefined,
+  ) {
+    if (fase?.criteriosDesempate && fase.criteriosDesempate.length > 0) {
+      const configuraveis = fase.criteriosDesempate.filter(
+        (item): item is Exclude<CriterioDesempate, 'ORDEM_INSCRICAO'> =>
+          item !== 'ORDEM_INSCRICAO' &&
+          criteriosConfiguraveisPadrao.includes(item),
+      );
+      const ativos = new Set(configuraveis);
+      setCriteriosAtivos(ativos);
+      setCriteriosOrdenados([
+        ...configuraveis,
+        ...criteriosConfiguraveisPadrao.filter((item) => !ativos.has(item)),
+      ]);
+      return;
+    }
+    setCriteriosOrdenados([...criteriosConfiguraveisPadrao]);
+    setCriteriosAtivos(new Set(criteriosConfiguraveisPadrao));
+  }
+
   async function carregarDetalhe(identidadeEsperada = identidadeSessao) {
     const detalhe = await executarAutenticado((token) =>
       api.consultarAdministracao(campeonatoId, token),
     );
     if (identidadeSessaoAtual.current !== identidadeEsperada) return null;
-    setCampeonato(detalhe);
-    setNome(detalhe.nome);
-    setInicio(detalhe.inicioPrevistoEm);
-    setRegulamento(detalhe.regulamentoTexto ?? '');
-    setLimiteAtletas(detalhe.configuracao.limiteAtletasPorTime ?? 25);
+    aplicarDetalhe(detalhe);
     return detalhe;
   }
 
@@ -237,11 +269,7 @@ export function TelaVisaoGeralCampeonato({
     ])
       .then(([detalhe, equipe, mapaMunicipios, fases]) => {
         if (!ativo) return;
-        setCampeonato(detalhe);
-        setNome(detalhe.nome);
-        setInicio(detalhe.inicioPrevistoEm);
-        setRegulamento(detalhe.regulamentoTexto ?? '');
-        setLimiteAtletas(detalhe.configuracao.limiteAtletasPorTime ?? 25);
+        aplicarDetalhe(detalhe);
         setMunicipiosPorId(mapaMunicipios);
         if (equipe) setOrganizadores(equipe);
         if (fases) {
@@ -250,6 +278,7 @@ export function TelaVisaoGeralCampeonato({
             (item) => item.tipo === 'PONTOS_CORRIDOS' || item.tipo === 'GRUPOS',
           );
           setFaseDesempateId(primeiraElegivel?.faseId ?? '');
+          hidratarCriteriosFase(primeiraElegivel);
         }
       })
       .catch(() => {
@@ -687,9 +716,8 @@ export function TelaVisaoGeralCampeonato({
               Regulamento
             </h2>
             <p className="mt-2 text-sm text-muted-foreground">
-              Defina as regras gerais apresentadas aos participantes. O envio
-              atualiza e substitui integralmente o regulamento e os parâmetros
-              informados.
+              Defina as regras gerais e os parâmetros de WO e bye apresentados
+              aos participantes.
             </p>
             <label className="mt-5 block text-sm font-semibold">
               Texto do regulamento
@@ -840,7 +868,15 @@ export function TelaVisaoGeralCampeonato({
                   <select
                     className="mt-2 h-10 w-full rounded-md border border-input bg-background px-3 font-normal"
                     value={faseDesempateId}
-                    onChange={(event) => setFaseDesempateId(event.target.value)}
+                    onChange={(event) => {
+                      const novoId = event.target.value;
+                      setFaseDesempateId(novoId);
+                      hidratarCriteriosFase(
+                        fasesComDesempate.find(
+                          (item) => item.faseId === novoId,
+                        ),
+                      );
+                    }}
                   >
                     {fasesComDesempate.map((fase) => (
                       <option key={fase.faseId} value={fase.faseId}>
@@ -941,8 +977,18 @@ export function TelaVisaoGeralCampeonato({
                         selecionados,
                       ),
                     );
-                    if (identidadeSessaoAtual.current === identidadeDaOperacao)
+                    if (
+                      identidadeSessaoAtual.current === identidadeDaOperacao
+                    ) {
+                      setFasesPersistidas((atuais) =>
+                        atuais.map((fase) =>
+                          fase.faseId === faseDesempateId
+                            ? { ...fase, criteriosDesempate: selecionados }
+                            : fase,
+                        ),
+                      );
                       setFeedback('Critérios de desempate salvos.');
+                    }
                   } catch {
                     if (identidadeSessaoAtual.current === identidadeDaOperacao)
                       setFeedback(
