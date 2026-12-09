@@ -184,8 +184,14 @@ export function TelaGerenciarTimes({
       setTotalPaginasParticipantes(1);
       setCarregandoParticipantes(true);
     });
-    campeonatosApi
-      .listarTimesParticipantes(campeonatoId, undefined, 1, 100)
+    executarAutenticado((accessToken) =>
+      campeonatosApi.listarTimesParticipantes(
+        campeonatoId,
+        accessToken,
+        1,
+        100,
+      ),
+    )
       .then((pagina) => {
         if (!ativo) return;
         setParticipantes(pagina.itens);
@@ -249,11 +255,13 @@ export function TelaGerenciarTimes({
     const proximaPagina = paginaParticipantes + 1;
     setCarregandoParticipantes(true);
     try {
-      const pagina = await campeonatosApi.listarTimesParticipantes(
-        campeonatoId,
-        undefined,
-        proximaPagina,
-        100,
+      const pagina = await executarAutenticado((accessToken) =>
+        campeonatosApi.listarTimesParticipantes(
+          campeonatoId,
+          accessToken,
+          proximaPagina,
+          100,
+        ),
       );
       if (identidadeSessaoAtual.current !== identidadeDaOperacao) return;
       setParticipantes((atual) => [...atual, ...pagina.itens]);

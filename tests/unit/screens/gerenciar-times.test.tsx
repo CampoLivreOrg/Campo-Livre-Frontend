@@ -315,12 +315,7 @@ describe('participantes do campeonato', () => {
     render(<TelaGerenciarTimes campeonatoId="1" incorporada />);
 
     expect(await screen.findByText('Leões da Vila')).toBeVisible();
-    expect(listarTimesParticipantes).toHaveBeenCalledWith(
-      '1',
-      undefined,
-      1,
-      100,
-    );
+    expect(listarTimesParticipantes).toHaveBeenCalledWith('1', 'token', 1, 100);
   });
 
   it('carrega o elenco contextual dos participantes das páginas seguintes', async () => {

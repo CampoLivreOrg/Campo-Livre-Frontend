@@ -291,7 +291,7 @@ describe('estrutura do campeonato', () => {
     expect(listarTimesParticipantes).toHaveBeenNthCalledWith(
       2,
       '4',
-      undefined,
+      'token',
       2,
       100,
     );
@@ -616,6 +616,33 @@ describe('estrutura do campeonato', () => {
         'MANUAL',
         ['t-1', 't-2'],
         expect.any(String),
+      ),
+    );
+  });
+
+  it('permite ao responsável configurar fases mesmo sem CONFIGURAR_ESTRUTURA em operacoesPermitidas e sem times confirmados', async () => {
+    controle.operacoes = ['ATUALIZAR', 'CONVIDAR_TIME', 'FINALIZAR_INSCRICOES'];
+    listarTimesParticipantes.mockResolvedValueOnce({
+      itens: [],
+      pagina: 1,
+      tamanho: 100,
+      totalItens: 0,
+      totalPaginas: 1,
+    });
+
+    render(<TelaChaveamento campeonatoId="4" incorporada />);
+
+    const botao = await screen.findByRole('button', {
+      name: 'Salvar estrutura de fases',
+    });
+    expect(botao).toBeEnabled();
+    fireEvent.click(botao);
+
+    await waitFor(() =>
+      expect(selecionarEstruturaFases).toHaveBeenCalledWith(
+        '4',
+        'token',
+        expect.objectContaining({ formato: 'GRUPOS_E_MATA_MATA' }),
       ),
     );
   });

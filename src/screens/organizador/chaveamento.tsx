@@ -175,19 +175,23 @@ export function TelaChaveamento({
     chavesEtapas.current = {};
     Promise.all([
       (async () => {
-        const primeira = await campeonatosApi.listarTimesParticipantes(
-          campeonatoId,
-          undefined,
-          1,
-          TAMANHO_PAGINA,
+        const primeira = await executarAutenticado((token) =>
+          campeonatosApi.listarTimesParticipantes(
+            campeonatoId,
+            token,
+            1,
+            TAMANHO_PAGINA,
+          ),
         );
         const itens = [...primeira.itens];
         for (let pagina = 2; pagina <= primeira.totalPaginas; pagina += 1) {
-          const proxima = await campeonatosApi.listarTimesParticipantes(
-            campeonatoId,
-            undefined,
-            pagina,
-            TAMANHO_PAGINA,
+          const proxima = await executarAutenticado((token) =>
+            campeonatosApi.listarTimesParticipantes(
+              campeonatoId,
+              token,
+              pagina,
+              TAMANHO_PAGINA,
+            ),
           );
           itens.push(...proxima.itens);
         }
@@ -259,12 +263,14 @@ export function TelaChaveamento({
       estruturaPersistida.pontosCorridos.length > 0) &&
     (formato === 'PONTOS_CORRIDOS' || estruturaPersistida.mataMata.length > 0),
   );
+  const responsavel = campeonato.autoridade.funcao === 'RESPONSAVEL';
   const podeConfigurar =
-    campeonato.operacoesPermitidas.includes('CONFIGURAR_ESTRUTURA') &&
-    campeonato.autoridade.permissoes.includes('CONFIGURAR_ESTRUTURA');
+    campeonato.autoridade.permissoes.includes('CONFIGURAR_ESTRUTURA') &&
+    (responsavel ||
+      campeonato.operacoesPermitidas.includes('CONFIGURAR_ESTRUTURA'));
   const podeGerar =
-    campeonato.operacoesPermitidas.includes('GERAR_ESTRUTURA') &&
-    campeonato.autoridade.permissoes.includes('CONFIGURAR_ESTRUTURA');
+    campeonato.autoridade.permissoes.includes('CONFIGURAR_ESTRUTURA') &&
+    (responsavel || campeonato.operacoesPermitidas.includes('GERAR_ESTRUTURA'));
   const parametrosPersistidosIncompletos = Boolean(
     fasesPersistidas?.fases.length &&
     !fasesComParametrosCompletos(fasesPersistidas.fases),
@@ -524,7 +530,7 @@ export function TelaChaveamento({
 
           <Button
             variant="campo"
-            disabled={salvando || participantes.length < 2}
+            disabled={salvando}
             onClick={async () => {
               const identidadeDaOperacao = identidadeSessao;
               setSalvando(true);
