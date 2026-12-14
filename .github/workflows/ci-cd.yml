@@ -1,0 +1,54 @@
+name: CI/CD
+
+# PR para main/homolog: so valida. Push em homolog -> publica em homologacao; push em main -> publica em producao.
+on:
+  pull_request:
+    branches: [main, homolog]
+  push:
+    branches: [main, homolog]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  qualidade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # format:check, lint, deadcode, typecheck, testes unitarios, e2e e build
+      - run: npm run check
+
+  publicar:
+    # So em push (homolog ou main) e depois que a qualidade passar.
+    if: github.event_name == 'push'
+    needs: [qualidade]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: ${{ github.ref_name == 'main' && 'producao' || 'homologacao' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preparar chave SSH
+        env:
+          CHAVE: ${{ secrets.ORACLE_DEPLOY_KEY }}
+          HOSTS: ${{ secrets.ORACLE_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$CHAVE" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$HOSTS" > ~/.ssh/known_hosts
+      - name: Enviar e publicar o site
+        env:
+          HOST: ${{ vars.ORACLE_HOST }}
+        run: |
+          git archive --format=tar.gz HEAD | ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes \
+            "cdeploy@${HOST}" "deploy web ${GITHUB_SHA::12}"
