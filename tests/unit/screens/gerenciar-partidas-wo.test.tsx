@@ -126,7 +126,7 @@ describe('registro definitivo de WO', () => {
 
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Registrar WO na partida partida-uuid',
+        name: 'Registrar WO — Mandante UUID × Visitante UUID',
       }),
     );
     expect(screen.getByRole('option', { name: 'Mandante UUID' })).toHaveValue(
@@ -163,7 +163,7 @@ describe('registro definitivo de WO', () => {
 
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Registrar WO na partida partida-uuid',
+        name: 'Registrar WO — Mandante UUID × Visitante UUID',
       }),
     );
     fireEvent.change(screen.getByLabelText('Time vencedor por WO'), {
@@ -212,7 +212,7 @@ describe('registro definitivo de WO', () => {
 
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Registrar WO na partida partida-uuid',
+        name: 'Registrar WO — Mandante UUID × Visitante UUID',
       }),
     );
     fireEvent.click(
@@ -246,7 +246,7 @@ describe('registro definitivo de WO', () => {
 
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Registrar WO na partida partida-uuid',
+        name: 'Registrar WO — Mandante UUID × Visitante UUID',
       }),
     );
     fireEvent.click(
@@ -280,7 +280,7 @@ describe('registro definitivo de WO', () => {
 
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Registrar WO na partida partida-uuid',
+        name: 'Registrar WO — Mandante UUID × Visitante UUID',
       }),
     );
     fireEvent.click(
@@ -300,7 +300,7 @@ describe('registro definitivo de WO', () => {
     );
     fireEvent.click(
       screen.getByRole('button', {
-        name: 'Registrar WO na partida partida-uuid',
+        name: 'Registrar WO — Mandante UUID × Visitante UUID',
       }),
     );
     fireEvent.click(
@@ -345,7 +345,7 @@ describe('registro definitivo de WO', () => {
 
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Registrar WO na partida partida-uuid',
+        name: 'Registrar WO — Mandante UUID × Visitante UUID',
       }),
     );
     fireEvent.click(
@@ -360,7 +360,7 @@ describe('registro definitivo de WO', () => {
 
     fireEvent.click(
       screen.getByRole('button', {
-        name: 'Registrar WO na partida outra-partida-uuid',
+        name: 'Registrar WO — Outro Mandante × Outro Visitante',
       }),
     );
     fireEvent.click(
@@ -392,7 +392,7 @@ describe('registro definitivo de WO', () => {
 
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Registrar WO na partida partida-uuid',
+        name: 'Registrar WO — Mandante UUID × Visitante UUID',
       }),
     );
     fireEvent.click(
@@ -416,7 +416,7 @@ describe('registro definitivo de WO', () => {
     );
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Registrar WO na partida partida-uuid',
+        name: 'Registrar WO — Mandante UUID × Visitante UUID',
       }),
     );
     fireEvent.click(

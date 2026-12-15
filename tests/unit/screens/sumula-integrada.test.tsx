@@ -249,9 +249,7 @@ describe('Súmula integrada do organizador', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar evento' }));
 
-    expect(screen.getByTestId('placar-regulamentar')).toHaveTextContent(
-      '1 × 0',
-    );
+    expect(screen.getByLabelText('Placar: 1 a 0')).toBeVisible();
 
     fireEvent.change(screen.getByLabelText('Defesas de Marcos Oliveira'), {
       target: { value: '4' },
@@ -352,5 +350,66 @@ describe('Súmula integrada do organizador', () => {
       URL.createObjectURL = originalCreateObjectURL;
       URL.revokeObjectURL = originalRevokeObjectURL;
     }
+  });
+
+  it('separa titulares e reservas na substituição com camisa, posição e exibe período curto', async () => {
+    mocks.consultarEscalacao.mockImplementation(
+      (_partidaId: string, timeCampeonatoId: string) =>
+        Promise.resolve(
+          timeCampeonatoId === 'time-campeonato-1'
+            ? {
+                ...escalacao('time-campeonato-1', 'Marcos Oliveira'),
+                atletas: [
+                  {
+                    atletaCampeonatoId: 'tc1-titular',
+                    nomeUsuario: 'marcos',
+                    nomeExibicao: 'Marcos Oliveira',
+                    situacao: 'TITULAR',
+                    posicaoUsada: 'MEIO_CAMPISTA',
+                    numeroCamisa: 8,
+                    ordem: 1,
+                  },
+                  {
+                    atletaCampeonatoId: 'tc1-reserva',
+                    nomeUsuario: 'lucas',
+                    nomeExibicao: 'Lucas Reserva',
+                    situacao: 'RESERVA',
+                    posicaoUsada: 'ATACANTE',
+                    numeroCamisa: 19,
+                    ordem: 2,
+                  },
+                ],
+              }
+            : escalacao('time-campeonato-2', 'Henrique Alves'),
+        ),
+    );
+
+    render(
+      <TelaSumulaIntegrada campeonatoId="campeonato-1" partidaId="partida-1" />,
+    );
+
+    await screen.findByRole('heading', { name: 'Súmula da partida' });
+    fireEvent.change(screen.getByLabelText('Tipo de evento'), {
+      target: { value: 'SUBSTITUICAO' },
+    });
+
+    const saiSelect = screen.getByLabelText('Atleta principal');
+    const entraSelect = screen.getByLabelText('Atleta que entra');
+    expect(within(saiSelect).getByRole('option')).toHaveTextContent(
+      '#8 Marcos Oliveira · Meio-campista',
+    );
+    expect(within(entraSelect).getByRole('option')).toHaveTextContent(
+      '#19 Lucas Reserva · Atacante',
+    );
+
+    fireEvent.change(screen.getByLabelText('Período do evento'), {
+      target: { value: 'SEGUNDO_TEMPO' },
+    });
+    fireEvent.change(screen.getByLabelText('Minuto'), {
+      target: { value: '60' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar evento' }));
+
+    expect(screen.getByText(/60' \(2ºT\)/)).toBeVisible();
   });
 });

@@ -169,10 +169,10 @@ function TelaAtletasIntegrado() {
     };
   }, [campeonatosApi, municipiosApi]);
 
-  const precisaSelecionarMunicipio = recorte === 'MUNICIPIO' && !municipioId;
   const precisaSelecionarCampeonato = recorte === 'CAMPEONATO' && !campeonatoId;
-  const filtroPendente =
-    precisaSelecionarMunicipio || precisaSelecionarCampeonato;
+  const filtroPendente = precisaSelecionarCampeonato;
+  const recorteConsulta: RecorteLeaderboard =
+    recorte === 'MUNICIPIO' && !municipioId ? 'GLOBAL' : recorte;
 
   useEffect(() => {
     const geracaoAtual = ++geracao.current;
@@ -191,11 +191,15 @@ function TelaAtletasIntegrado() {
         setFalhou(false);
 
         const filtros = {
-          recorte,
+          recorte: recorteConsulta,
           pagina,
           tamanho: 20,
-          ...(recorte === 'MUNICIPIO' && municipioId ? { municipioId } : {}),
-          ...(recorte === 'CAMPEONATO' && campeonatoId ? { campeonatoId } : {}),
+          ...(recorteConsulta === 'MUNICIPIO' && municipioId
+            ? { municipioId }
+            : {}),
+          ...(recorteConsulta === 'CAMPEONATO' && campeonatoId
+            ? { campeonatoId }
+            : {}),
           ...(busca.trim() ? { busca: busca.trim() } : {}),
         };
 
@@ -244,16 +248,13 @@ function TelaAtletasIntegrado() {
     municipioId,
     pagina,
     perfisApi,
-    recorte,
+    recorteConsulta,
     tentativa,
   ]);
 
   function alterarRecorte(novoRecorte: RecorteLeaderboard) {
     setRecorte(novoRecorte);
     setPagina(1);
-    if (novoRecorte === 'MUNICIPIO' && !municipioId && municipios[0]) {
-      setMunicipioId(municipios[0].id);
-    }
     if (novoRecorte === 'CAMPEONATO' && !campeonatoId && campeonatos[0]) {
       setCampeonatoId(campeonatos[0].id);
     }
@@ -367,7 +368,7 @@ function TelaAtletasIntegrado() {
                 }}
                 className={selectClass}
               >
-                <option value="">Selecione um município</option>
+                <option value="">Todos os municípios</option>
                 {municipios.map((municipio) => (
                   <option key={municipio.id} value={municipio.id}>
                     {municipio.nome}/{municipio.uf}
@@ -416,21 +417,20 @@ function TelaAtletasIntegrado() {
             · Recorte {recorteLabel[paginaAtual.recorte].toLowerCase()}
           </p>
         ) : null}
+        <p className="mt-3 border-t border-border/70 pt-3 text-xs leading-5 text-muted-foreground">
+          <strong className="text-foreground">Pontuação do ranking:</strong>{' '}
+          Vitória +1 · Gol +3 · Pênalti defendido +3 · Defesa +1 · Derrota -1 ·
+          Amarelo -2 · Vermelho -3. Esta pontuação reflete o desempenho nos
+          rankings e é diferente da tabela de classificação do campeonato
+          (3/1/0).
+        </p>
       </section>
 
       {filtroPendente ? (
         <EstadoRecurso
           kind="empty"
-          title={
-            precisaSelecionarMunicipio
-              ? 'Selecione um município'
-              : 'Selecione um campeonato'
-          }
-          description={
-            precisaSelecionarMunicipio
-              ? 'Escolha um município acima para consultar o leaderboard municipal.'
-              : 'Escolha um campeonato público acima para consultar o ranking da competição.'
-          }
+          title="Selecione um campeonato"
+          description="Escolha um campeonato público acima para consultar o ranking da competição."
         />
       ) : carregando ? (
         <div

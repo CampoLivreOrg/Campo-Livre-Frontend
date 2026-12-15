@@ -1,11 +1,18 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import { useSessao } from '@/hooks/use-sessao';
 import { useCampeonatosApi } from '@/contexts/campeonatos-api';
 import { useModoAplicacao } from '@/contexts/modo-aplicacao';
 import { useTimesApi } from '@/contexts/times-api';
+import { traduzirCodigoDominio } from '@/services/campeonatos/rotulos-dominio';
 import type { TimeResumido } from '@/types/api/times';
 import type {
   ConviteCampeonatoEnviado,
@@ -17,6 +24,7 @@ import type {
 import { CabecalhoPagina } from '@/components/layout/cabecalho-pagina';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { obterAtletasDoTimeNoCampeonatoPrototipo } from '@/mocks/organizador/inscricoes-atletas-campeonato';
 
 const rotulosStatusConvite: Record<ConviteCampeonatoEnviado['status'], string> =
@@ -48,8 +56,11 @@ export function TelaGerenciarTimes({
   const timesApi = useTimesApi();
   const [campeonato, setCampeonato] =
     useState<DetalheAdministrativoCampeonato | null>(null);
-  const [timeConvidado, setTimeConvidado] = useState('');
-  const [timesDisponiveis, setTimesDisponiveis] = useState<TimeResumido[]>([]);
+  const [termoBuscaTime, setTermoBuscaTime] = useState('');
+  const [timesEncontrados, setTimesEncontrados] = useState<TimeResumido[]>([]);
+  const [buscandoTimes, setBuscandoTimes] = useState(false);
+  const [buscaExecutada, setBuscaExecutada] = useState(false);
+  const [erroBuscaTimes, setErroBuscaTimes] = useState('');
   const [participantes, setParticipantes] = useState<
     PaginaTimesParticipantes['itens']
   >([]);
@@ -67,13 +78,43 @@ export function TelaGerenciarTimes({
   );
   const [elencos, setElencos] = useState<Record<string, EstadoElenco>>({});
   const [feedback, setFeedback] = useState('');
-  const [enviandoConvite, setEnviandoConvite] = useState(false);
+  const [enviandoConviteId, setEnviandoConviteId] = useState<string | null>(
+    null,
+  );
   const conviteEmEnvioRef = useRef(false);
+  const geracaoBuscaRef = useRef(0);
   const identidadeSessao = `${campeonatoId}:${session?.sessionId ?? ''}:${session?.account.id ?? ''}`;
   const identidadeSessaoAtual = useRef(identidadeSessao);
   useLayoutEffect(() => {
     identidadeSessaoAtual.current = identidadeSessao;
   }, [identidadeSessao]);
+
+  const buscarTimes = useCallback(
+    async (termo: string) => {
+      const geracao = ++geracaoBuscaRef.current;
+      setBuscandoTimes(true);
+      setErroBuscaTimes('');
+      try {
+        const resposta = await timesApi.listarTimes({
+          ...(termo.trim() ? { nome: termo.trim() } : {}),
+          pagina: 1,
+          tamanho: 20,
+        });
+        if (geracaoBuscaRef.current !== geracao) return;
+        setTimesEncontrados(resposta.itens);
+        setBuscaExecutada(true);
+      } catch {
+        if (geracaoBuscaRef.current !== geracao) return;
+        setTimesEncontrados([]);
+        setErroBuscaTimes('Não foi possível buscar times no momento.');
+      } finally {
+        if (geracaoBuscaRef.current === geracao) {
+          setBuscandoTimes(false);
+        }
+      }
+    },
+    [timesApi],
+  );
 
   useEffect(() => {
     if (!hydrated) return;
@@ -93,32 +134,14 @@ export function TelaGerenciarTimes({
   }, [campeonatoId, hydrated, session?.sessionId, session?.account.id]);
 
   useEffect(() => {
-    let ativo = true;
-    (async () => {
-      const primeira = await timesApi.listarTimes({
-        pagina: 1,
-        tamanho: TAMANHO_PAGINA,
-      });
-      const itens = [...primeira.itens];
-      for (let pagina = 2; pagina <= primeira.totalPaginas; pagina += 1) {
-        const proxima = await timesApi.listarTimes({
-          pagina,
-          tamanho: TAMANHO_PAGINA,
-        });
-        itens.push(...proxima.itens);
-      }
-      return itens;
-    })()
-      .then((itens) => {
-        if (!ativo) return;
-        setTimesDisponiveis(itens);
-        setTimeConvidado((atual) => atual || itens[0]?.id || '');
-      })
-      .catch(() => ativo && setFeedback('Não foi possível carregar os times.'));
-    return () => {
-      ativo = false;
-    };
-  }, [timesApi]);
+    const timer = window.setTimeout(
+      () => {
+        void buscarTimes(termoBuscaTime);
+      },
+      termoBuscaTime.trim() ? 250 : 0,
+    );
+    return () => window.clearTimeout(timer);
+  }, [buscarTimes, termoBuscaTime]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -308,6 +331,64 @@ export function TelaGerenciarTimes({
     }
   }
 
+  async function enviarConviteParaTime(timeId: string) {
+    const identidadeDaOperacao = identidadeSessao;
+    if (
+      conviteEmEnvioRef.current ||
+      carregandoConvites ||
+      erroConvites ||
+      conviteAtivoParaTime(timeId)
+    )
+      return;
+    conviteEmEnvioRef.current = true;
+    setEnviandoConviteId(timeId);
+    try {
+      await executarAutenticado((accessToken) =>
+        campeonatosApi.convidarTime(campeonatoId, timeId, accessToken),
+      );
+      if (identidadeSessaoAtual.current !== identidadeDaOperacao) return;
+      setFeedback('Convite enviado ao capitão do time.');
+      try {
+        const convitesAtualizados = await executarAutenticado(
+          async (accessToken) => {
+            const primeira = await campeonatosApi.listarConvitesEnviados(
+              campeonatoId,
+              accessToken,
+              1,
+              TAMANHO_PAGINA,
+            );
+            const itens = [...primeira.itens];
+            for (let pagina = 2; pagina <= primeira.totalPaginas; pagina += 1) {
+              const proxima = await campeonatosApi.listarConvitesEnviados(
+                campeonatoId,
+                accessToken,
+                pagina,
+                TAMANHO_PAGINA,
+              );
+              itens.push(...proxima.itens);
+            }
+            return itens;
+          },
+        );
+        if (identidadeSessaoAtual.current !== identidadeDaOperacao) return;
+        setConvites(convitesAtualizados);
+        setErroConvites('');
+      } catch {
+        if (identidadeSessaoAtual.current === identidadeDaOperacao)
+          setErroConvites(
+            'Convite enviado, mas não foi possível atualizar a lista.',
+          );
+      }
+    } catch {
+      if (identidadeSessaoAtual.current === identidadeDaOperacao)
+        setFeedback('Não foi possível enviar o convite.');
+    } finally {
+      conviteEmEnvioRef.current = false;
+      if (identidadeSessaoAtual.current === identidadeDaOperacao)
+        setEnviandoConviteId(null);
+    }
+  }
+
   async function cancelarConvite(convite: ConviteCampeonatoEnviado) {
     const identidadeDaOperacao = identidadeSessao;
     setConviteCancelandoId(convite.conviteId);
@@ -356,12 +437,10 @@ export function TelaGerenciarTimes({
       (convite) =>
         convite.time.id === timeId &&
         (convite.status === 'PENDENTE' || convite.status === 'ACEITO'),
-    );
-  const podeConvidarTime =
-    Boolean(timeConvidado) &&
-    !carregandoConvites &&
-    !erroConvites &&
-    !conviteAtivoParaTime(timeConvidado);
+    ) || participantes.some((time) => time.timeId === timeId);
+  const timesElegiveis = timesEncontrados.filter(
+    (time) => !conviteAtivoParaTime(time.id),
+  );
 
   return (
     <>
@@ -383,109 +462,95 @@ export function TelaGerenciarTimes({
         <Card className="mb-8 p-5">
           <h2 className="font-display text-xl font-semibold">Convidar time</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            O capitão só poderá aceitar depois da abertura das inscrições. Não
-            existe solicitação aberta do time.
+            Busque o time pelo nome para enviar o convite ao capitão. Times já
+            convidados ou inscritos ficam ocultos nos resultados.
           </p>
-          <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+          <form
+            className="mt-4 flex flex-col gap-3 sm:flex-row"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void buscarTimes(termoBuscaTime);
+            }}
+          >
             <label
               className="flex-1 text-sm font-semibold"
-              htmlFor="time-convidado"
+              htmlFor="busca-time-convite"
             >
-              Time para convidar
-              <select
-                id="time-convidado"
-                className="mt-2 h-10 w-full rounded-md border border-input bg-background px-3 font-normal"
-                value={timeConvidado}
-                onChange={(event) => setTimeConvidado(event.target.value)}
-              >
-                {timesDisponiveis.map((time) => (
-                  <option
-                    key={time.id}
-                    value={time.id}
-                    disabled={conviteAtivoParaTime(time.id)}
-                  >
-                    {time.nome}
-                  </option>
-                ))}
-              </select>
+              Buscar time para convidar
+              <Input
+                id="busca-time-convite"
+                type="search"
+                className="mt-2"
+                placeholder="Digite o nome do time..."
+                value={termoBuscaTime}
+                onChange={(event) => setTermoBuscaTime(event.target.value)}
+              />
             </label>
             <Button
-              variant="campo"
+              type="submit"
+              variant="campoOutline"
               className="self-end"
-              disabled={!podeConvidarTime || enviandoConvite}
-              onClick={async () => {
-                const identidadeDaOperacao = identidadeSessao;
-                if (
-                  conviteEmEnvioRef.current ||
-                  carregandoConvites ||
-                  erroConvites ||
-                  conviteAtivoParaTime(timeConvidado)
-                )
-                  return;
-                conviteEmEnvioRef.current = true;
-                setEnviandoConvite(true);
-                try {
-                  await executarAutenticado((accessToken) =>
-                    campeonatosApi.convidarTime(
-                      campeonatoId,
-                      timeConvidado,
-                      accessToken,
-                    ),
-                  );
-                  if (identidadeSessaoAtual.current !== identidadeDaOperacao)
-                    return;
-                  setFeedback('Convite enviado ao capitão do time.');
-                  try {
-                    const convitesAtualizados = await executarAutenticado(
-                      async (accessToken) => {
-                        const primeira =
-                          await campeonatosApi.listarConvitesEnviados(
-                            campeonatoId,
-                            accessToken,
-                            1,
-                            TAMANHO_PAGINA,
-                          );
-                        const itens = [...primeira.itens];
-                        for (
-                          let pagina = 2;
-                          pagina <= primeira.totalPaginas;
-                          pagina += 1
-                        ) {
-                          const proxima =
-                            await campeonatosApi.listarConvitesEnviados(
-                              campeonatoId,
-                              accessToken,
-                              pagina,
-                              TAMANHO_PAGINA,
-                            );
-                          itens.push(...proxima.itens);
-                        }
-                        return itens;
-                      },
-                    );
-                    if (identidadeSessaoAtual.current !== identidadeDaOperacao)
-                      return;
-                    setConvites(convitesAtualizados);
-                    setErroConvites('');
-                  } catch {
-                    if (identidadeSessaoAtual.current === identidadeDaOperacao)
-                      setErroConvites(
-                        'Convite enviado, mas não foi possível atualizar a lista.',
-                      );
-                  }
-                } catch {
-                  if (identidadeSessaoAtual.current === identidadeDaOperacao)
-                    setFeedback('Não foi possível enviar o convite.');
-                } finally {
-                  conviteEmEnvioRef.current = false;
-                  if (identidadeSessaoAtual.current === identidadeDaOperacao)
-                    setEnviandoConvite(false);
-                }
-              }}
+              disabled={buscandoTimes}
             >
-              Enviar convite
+              {buscandoTimes ? 'Buscando...' : 'Buscar'}
             </Button>
-          </div>
+          </form>
+
+          {erroBuscaTimes ? (
+            <p role="alert" className="mt-4 text-sm text-destructive">
+              {erroBuscaTimes}
+            </p>
+          ) : buscandoTimes ? (
+            <p role="status" className="mt-4 text-sm text-muted-foreground">
+              Buscando times...
+            </p>
+          ) : buscaExecutada && timesElegiveis.length === 0 ? (
+            <p className="mt-4 text-sm text-muted-foreground">
+              Nenhum time disponível encontrado para esta busca.
+            </p>
+          ) : timesElegiveis.length > 0 ? (
+            <ul
+              aria-label="Times encontrados para convite"
+              className="mt-4 divide-y divide-border border-y border-border"
+            >
+              {timesElegiveis.map((time) => (
+                <li
+                  key={time.id}
+                  className="flex flex-wrap items-center justify-between gap-3 py-3"
+                >
+                  <div>
+                    <p className="font-semibold">
+                      {time.nome}{' '}
+                      <span className="text-xs font-semibold text-muted-foreground">
+                        ({time.sigla})
+                      </span>
+                    </p>
+                    {time.municipio ? (
+                      <p className="text-xs text-muted-foreground">
+                        {time.municipio.nome}/{time.municipio.uf}
+                      </p>
+                    ) : null}
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="campo"
+                    aria-label={`Convidar ${time.nome}`}
+                    disabled={
+                      carregandoConvites ||
+                      Boolean(erroConvites) ||
+                      enviandoConviteId !== null
+                    }
+                    onClick={() => void enviarConviteParaTime(time.id)}
+                  >
+                    {enviandoConviteId === time.id
+                      ? 'Convidando...'
+                      : 'Convidar'}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
         </Card>
       ) : null}
 
@@ -518,7 +583,7 @@ export function TelaGerenciarTimes({
                       {convite.time.nome} · {convite.time.sigla}
                     </p>
                     <p className="text-sm text-muted-foreground">
-                      Capitão: {convite.destinatario.nome}
+                      Capitão: {convite.destinatario?.nome || 'Não informado'}
                     </p>
                   </div>
                   <span className="text-sm font-semibold">
@@ -645,7 +710,9 @@ export function TelaGerenciarTimes({
                     {elenco.dados.pendencias.length > 0 ? (
                       <ul className="mt-3 text-sm text-destructive">
                         {elenco.dados.pendencias.map((pendencia) => (
-                          <li key={pendencia}>{pendencia}</li>
+                          <li key={pendencia}>
+                            {traduzirCodigoDominio(pendencia)}
+                          </li>
                         ))}
                       </ul>
                     ) : null}

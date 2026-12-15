@@ -90,12 +90,30 @@ const elencoLeoes = {
 const timesApiMock = {
   listarTimes: vi.fn().mockResolvedValue({
     itens: [
-      { id: '1', nome: 'Time A', sigla: 'TMA', escudoUrl: null },
-      { id: '2', nome: 'Time B', sigla: 'TMB', escudoUrl: null },
-      { id: '3', nome: 'Time C', sigla: 'TMC', escudoUrl: null },
+      {
+        id: '1',
+        nome: 'Time A',
+        sigla: 'TMA',
+        escudoUrl: null,
+        municipio: { nome: 'Franca', uf: 'SP' },
+      },
+      {
+        id: '2',
+        nome: 'Time B',
+        sigla: 'TMB',
+        escudoUrl: null,
+        municipio: { nome: 'Ribeirão Preto', uf: 'SP' },
+      },
+      {
+        id: '3',
+        nome: 'Time C',
+        sigla: 'TMC',
+        escudoUrl: null,
+        municipio: { nome: 'Franca', uf: 'SP' },
+      },
     ],
     pagina: 1,
-    tamanho: 100,
+    tamanho: 20,
     totalItens: 3,
     totalPaginas: 1,
   }),
@@ -211,7 +229,7 @@ describe('participantes do campeonato', () => {
 
     await screen.findByText('Leões da Vila');
     expect(
-      screen.queryByRole('button', { name: 'Enviar convite' }),
+      screen.queryByLabelText('Buscar time para convidar'),
     ).not.toBeInTheDocument();
   });
 
@@ -413,7 +431,9 @@ describe('participantes do campeonato', () => {
     );
     render(<TelaGerenciarTimes campeonatoId="1" incorporada />);
 
-    const botao = await screen.findByRole('button', { name: 'Enviar convite' });
+    const botao = await screen.findByRole('button', {
+      name: 'Convidar Time A',
+    });
     await waitFor(() => expect(botao).toBeEnabled());
     fireEvent.click(botao);
     fireEvent.click(botao);
@@ -427,48 +447,40 @@ describe('participantes do campeonato', () => {
     listarConvitesEnviados.mockRejectedValueOnce(new Error('indisponível'));
     render(<TelaGerenciarTimes campeonatoId="1" incorporada />);
 
-    const botao = await screen.findByRole('button', { name: 'Enviar convite' });
+    const botao = await screen.findByRole('button', {
+      name: 'Convidar Time A',
+    });
     await screen.findByText('Não foi possível carregar os convites enviados.');
     expect(botao).toBeDisabled();
   });
 
-  it('bloqueia novo convite para um time que já tem convite pendente', async () => {
+  it('oculta dos resultados da busca times que já têm convite pendente ou estão inscritos', async () => {
     render(<TelaGerenciarTimes campeonatoId="1" incorporada />);
 
-    await screen.findByRole('option', { name: 'Time C' });
-    fireEvent.change(screen.getByLabelText('Time para convidar'), {
-      target: { value: '3' },
-    });
-
     expect(
-      screen.getByRole('button', { name: 'Enviar convite' }),
-    ).toBeDisabled();
-    expect(convidarTime).not.toHaveBeenCalled();
+      await screen.findByRole('button', { name: 'Convidar Time A' }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Convidar Time C' }),
+    ).not.toBeInTheDocument();
   });
 
-  it('carrega todas as páginas de times disponíveis e convites enviados', async () => {
-    timesApiMock.listarTimes
-      .mockResolvedValueOnce({
-        itens: [{ id: '1', nome: 'Time A', sigla: 'TMA', escudoUrl: null }],
-        pagina: 1,
-        tamanho: 100,
-        totalItens: 2,
-        totalPaginas: 2,
-      })
-      .mockResolvedValueOnce({
-        itens: [
-          {
-            id: '9',
-            nome: 'Time da Segunda Página',
-            sigla: 'TSP',
-            escudoUrl: null,
-          },
-        ],
-        pagina: 2,
-        tamanho: 100,
-        totalItens: 2,
-        totalPaginas: 2,
-      });
+  it('busca times dinamicamente pelo termo informado e carrega páginas de convites enviados', async () => {
+    timesApiMock.listarTimes.mockResolvedValue({
+      itens: [
+        {
+          id: '9',
+          nome: 'Atlético Busca',
+          sigla: 'ATB',
+          escudoUrl: null,
+          municipio: { nome: 'Ribeirão Preto', uf: 'SP' },
+        },
+      ],
+      pagina: 1,
+      tamanho: 20,
+      totalItens: 1,
+      totalPaginas: 1,
+    });
     listarConvitesEnviados
       .mockResolvedValueOnce({
         itens: [],
@@ -482,11 +494,11 @@ describe('participantes do campeonato', () => {
           {
             conviteId: 'convite-2',
             time: {
-              id: '9',
+              id: '10',
               nome: 'Convidado da Segunda Página',
               sigla: 'CSP',
             },
-            destinatario: { usuarioId: 'capitao-9', nome: 'Capitão Nove' },
+            destinatario: { usuarioId: 'capitao-10', nome: 'Capitão Dez' },
             status: 'PENDENTE',
             enviadoEm: '2026-08-28T10:00:00Z',
             expiraEm: '2026-09-04T10:00:00Z',
@@ -502,15 +514,21 @@ describe('participantes do campeonato', () => {
 
     render(<TelaGerenciarTimes campeonatoId="1" incorporada />);
 
-    expect(
-      await screen.findByRole('option', { name: 'Time da Segunda Página' }),
-    ).toBeVisible();
+    const campoBusca = await screen.findByLabelText(
+      'Buscar time para convidar',
+    );
+    fireEvent.change(campoBusca, { target: { value: 'Atlético' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Buscar' }));
+
+    expect(await screen.findByText('Atlético Busca')).toBeVisible();
+    expect(screen.getByText('Ribeirão Preto/SP')).toBeVisible();
     expect(
       await screen.findByText('Convidado da Segunda Página · CSP'),
     ).toBeVisible();
-    expect(timesApiMock.listarTimes).toHaveBeenNthCalledWith(2, {
-      pagina: 2,
-      tamanho: 100,
+    expect(timesApiMock.listarTimes).toHaveBeenCalledWith({
+      nome: 'Atlético',
+      pagina: 1,
+      tamanho: 20,
     });
     expect(listarConvitesEnviados).toHaveBeenNthCalledWith(
       2,

@@ -6,12 +6,18 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { CabecalhoPagina } from '@/components/layout/cabecalho-pagina';
+import { PlacarAnimado } from '@/components/ui/animacoes-futebol';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { usePartidasApi } from '@/contexts/partidas-api';
 import { useSessao } from '@/hooks/use-sessao';
+import { ErroApi } from '@/services/api/problem-details';
+import {
+  rotulosPosicaoEscalacao,
+  traduzirCodigoDominio,
+} from '@/services/campeonatos/rotulos-dominio';
 import type {
   DetalheAdministrativoPartida,
   DetalhePublicoPartida,
@@ -50,11 +56,33 @@ const rotulosPeriodo: Record<PeriodoEventoSumula, string> = {
   DISPUTA_PENALTIS: 'Disputa de pênaltis',
 };
 
-const rotulosStatusPdf: Record<StatusPdfSumula['status'], string> = {
+const rotulosPeriodoCurto: Record<PeriodoEventoSumula, string> = {
+  PRIMEIRO_TEMPO: '1ºT',
+  SEGUNDO_TEMPO: '2ºT',
+  PRIMEIRO_TEMPO_PRORROGACAO: '1ºT Prorr.',
+  SEGUNDO_TEMPO_PRORROGACAO: '2ºT Prorr.',
+  DISPUTA_PENALTIS: 'Pênaltis',
+};
+
+const rotulosStatusPdf: Record<
+  StatusPdfSumula['status'] | 'INEXISTENTE',
+  string
+> = {
+  INEXISTENTE: 'Não gerado',
   PENDENTE: 'Em processamento',
   GERADO: 'Disponível para download',
   FALHOU: 'Falha na geração',
 };
+
+function formatarOpcaoAtleta(
+  atleta: EscalacaoPartida['atletas'][number],
+): string {
+  const camisa = atleta.numeroCamisa !== null ? `#${atleta.numeroCamisa} ` : '';
+  const posicao =
+    rotulosPosicaoEscalacao[atleta.posicaoUsada] ??
+    traduzirCodigoDominio(atleta.posicaoUsada);
+  return `${camisa}${atleta.nomeExibicao} · ${posicao}`;
+}
 
 function textoOpcional(valor: string): string | null {
   const normalizado = valor.trim();
@@ -103,7 +131,8 @@ function EscalacaoLeitura({
             </span>
             <span>{atleta.situacao === 'TITULAR' ? 'Titular' : 'Reserva'}</span>
             <span className="text-muted-foreground">
-              {atleta.posicaoUsada.replaceAll('_', ' ')}
+              {rotulosPosicaoEscalacao[atleta.posicaoUsada] ??
+                traduzirCodigoDominio(atleta.posicaoUsada)}
             </span>
           </div>
         ))}
@@ -307,6 +336,15 @@ export function TelaSumulaIntegrada({
         <p role="alert" className="mt-2 text-sm text-destructive">
           {erro}
         </p>
+        <p className="mt-3 text-sm text-muted-foreground">
+          Se a partida não tiver escalações enviadas e precisar ser encerrada
+          por WO, acesse a aba Partidas do campeonato.
+        </p>
+        <Button asChild variant="campoOutline" className="mt-4">
+          <Link href={`/organizador/campeonato/${campeonatoId}?secao=partidas`}>
+            Voltar para Partidas
+          </Link>
+        </Button>
       </Card>
     );
   }
@@ -349,10 +387,26 @@ export function TelaSumulaIntegrada({
     novoTimeId === detalhe.visitante.timeCampeonatoId
       ? visitante.atletas
       : mandante.atletas;
+  const titularesTimeSelecionado = atletasTimeSelecionado.filter(
+    (item) => item.situacao === 'TITULAR',
+  );
+  const reservasTimeSelecionado = atletasTimeSelecionado.filter(
+    (item) => item.situacao === 'RESERVA',
+  );
   const atletasElegiveisPrincipal =
     novoTipo === 'DEFESA_PENALTI'
       ? atletasTimeSelecionado.filter((item) => item.posicaoUsada === 'GOLEIRO')
-      : atletasTimeSelecionado;
+      : novoTipo === 'SUBSTITUICAO'
+        ? titularesTimeSelecionado.length > 0
+          ? titularesTimeSelecionado
+          : atletasTimeSelecionado
+        : atletasTimeSelecionado;
+  const atletasElegiveisEntrada =
+    reservasTimeSelecionado.length > 0
+      ? reservasTimeSelecionado
+      : atletasTimeSelecionado.filter(
+          (item) => item.atletaCampeonatoId !== novoAtletaPrincipalId,
+        );
   const goleirosVazadosElegiveis =
     novoTipo === 'GOL'
       ? novoTimeId === detalhe.mandante.timeCampeonatoId
@@ -393,15 +447,24 @@ export function TelaSumulaIntegrada({
       proximoTimeId === detalhe.visitante.timeCampeonatoId
         ? visitante.atletas
         : mandante.atletas;
+    const titulares = atletasTime.filter((item) => item.situacao === 'TITULAR');
+    const reservas = atletasTime.filter((item) => item.situacao === 'RESERVA');
     const candidatosPrincipal =
       proximoTipo === 'DEFESA_PENALTI'
         ? atletasTime.filter((item) => item.posicaoUsada === 'GOLEIRO')
-        : atletasTime;
+        : proximoTipo === 'SUBSTITUICAO'
+          ? titulares.length > 0
+            ? titulares
+            : atletasTime
+          : atletasTime;
     const primeiroPrincipal = candidatosPrincipal[0]?.atletaCampeonatoId ?? '';
     setNovoAtletaPrincipalId(primeiroPrincipal);
     const segundoAtleta =
-      atletasTime.find((item) => item.atletaCampeonatoId !== primeiroPrincipal)
-        ?.atletaCampeonatoId ?? '';
+      (proximoTipo === 'SUBSTITUICAO' && reservas.length > 0
+        ? reservas[0]?.atletaCampeonatoId
+        : atletasTime.find(
+            (item) => item.atletaCampeonatoId !== primeiroPrincipal,
+          )?.atletaCampeonatoId) ?? '';
     setNovoAtletaEntradaId(segundoAtleta);
     const goleirosAlvo =
       proximoTipo === 'GOL'
@@ -581,12 +644,22 @@ export function TelaSumulaIntegrada({
         podeBaixar: publicada.pdf.status === 'GERADO',
       });
       router.push(
-        `/organizador/campeonato/${campeonatoId}/partidas?sumula=confirmada`,
+        mataMata
+          ? `/organizador/campeonato/${campeonatoId}/partidas?sumula=confirmada&mataMata=1`
+          : `/organizador/campeonato/${campeonatoId}/partidas?sumula=confirmada`,
       );
-    } catch {
-      setErro(
-        'Não foi possível publicar a Súmula. A mesma tentativa pode ser reenviada com segurança.',
-      );
+    } catch (erroCapturado: unknown) {
+      if (
+        erroCapturado instanceof ErroApi &&
+        erroCapturado.problem.detail &&
+        erroCapturado.problem.detail !== erroCapturado.problem.codigo
+      ) {
+        setErro(erroCapturado.problem.detail);
+      } else {
+        setErro(
+          'Não foi possível publicar a Súmula. Revise o estado do campeonato e tente novamente.',
+        );
+      }
     } finally {
       setEnviando(false);
     }
@@ -635,12 +708,12 @@ export function TelaSumulaIntegrada({
           <strong className="font-display text-xl">
             {detalhe.mandante.nome}
           </strong>
-          <span
-            data-testid="placar-regulamentar"
-            className="font-display text-4xl font-bold text-green-dark"
-          >
-            {placarExibicaoMandante} × {placarExibicaoVisitante}
-          </span>
+          <PlacarAnimado
+            golsMandante={placarExibicaoMandante}
+            golsVisitante={placarExibicaoVisitante}
+            tamanho="lg"
+            className="justify-self-center"
+          />
           <strong className="font-display text-xl">
             {detalhe.visitante.nome}
           </strong>
@@ -681,7 +754,7 @@ export function TelaSumulaIntegrada({
                   ? 'Consultando status do documento...'
                   : statusPdf
                     ? `Situação: ${rotulosStatusPdf[statusPdf.status]}`
-                    : `Situação: ${detalhe.pdfOficial.status}`}
+                    : `Situação: ${rotulosStatusPdf[detalhe.pdfOficial.status]}`}
               </p>
               {erroPdf ? (
                 <p role="alert" className="mt-2 text-sm text-destructive">
@@ -919,7 +992,7 @@ export function TelaSumulaIntegrada({
 
                 <label className="text-sm font-semibold">
                   {eventoDeSubstituicao
-                    ? 'Atleta que sai'
+                    ? 'Atleta que sai (Titular)'
                     : novoTipo === 'DEFESA_PENALTI'
                       ? 'Goleiro'
                       : 'Atleta principal'}
@@ -937,7 +1010,7 @@ export function TelaSumulaIntegrada({
                         key={atleta.atletaCampeonatoId}
                         value={atleta.atletaCampeonatoId}
                       >
-                        {atleta.nomeExibicao}
+                        {formatarOpcaoAtleta(atleta)}
                       </option>
                     ))}
                   </select>
@@ -945,7 +1018,7 @@ export function TelaSumulaIntegrada({
 
                 {eventoDeSubstituicao ? (
                   <label className="text-sm font-semibold">
-                    Atleta que entra
+                    Atleta que entra (Reserva)
                     <select
                       aria-label="Atleta que entra"
                       className="mt-2 h-10 w-full rounded-md border border-input bg-background px-3 font-normal"
@@ -955,12 +1028,12 @@ export function TelaSumulaIntegrada({
                         setNovoAtletaEntradaId(event.target.value)
                       }
                     >
-                      {atletasTimeSelecionado.map((atleta) => (
+                      {atletasElegiveisEntrada.map((atleta) => (
                         <option
                           key={atleta.atletaCampeonatoId}
                           value={atleta.atletaCampeonatoId}
                         >
-                          {atleta.nomeExibicao}
+                          {formatarOpcaoAtleta(atleta)}
                         </option>
                       ))}
                     </select>
@@ -984,7 +1057,7 @@ export function TelaSumulaIntegrada({
                           key={goleiro.atletaCampeonatoId}
                           value={goleiro.atletaCampeonatoId}
                         >
-                          {goleiro.nomeExibicao}
+                          {formatarOpcaoAtleta(goleiro)}
                         </option>
                       ))}
                     </select>
@@ -1069,13 +1142,13 @@ export function TelaSumulaIntegrada({
                     <div>
                       <strong>
                         {evento.minutoRegulamentar}&apos;
-                        {evento.acrescimo ? `+${evento.acrescimo}` : ''} ·{' '}
+                        {evento.acrescimo ? `+${evento.acrescimo}` : ''} (
+                        {rotulosPeriodoCurto[evento.periodo]}) ·{' '}
                         {rotulosTipoEvento[evento.tipo]}
                       </strong>{' '}
                       —{' '}
                       {atletasPorId.get(evento.atletaPrincipalId)
-                        ?.nomeExibicao ?? 'Atleta'}{' '}
-                      ({rotulosPeriodo[evento.periodo]})
+                        ?.nomeExibicao ?? 'Atleta'}
                     </div>
                     {!revisando ? (
                       <Button
@@ -1110,7 +1183,8 @@ export function TelaSumulaIntegrada({
                     <div>
                       <strong>
                         {evento.minutoRegulamentar}&apos;
-                        {evento.acrescimo ? `+${evento.acrescimo}` : ''} ·{' '}
+                        {evento.acrescimo ? `+${evento.acrescimo}` : ''} (
+                        {rotulosPeriodoCurto[evento.periodo]}) ·{' '}
                         {rotulosTipoEvento[evento.tipo]}
                       </strong>{' '}
                       —{' '}
@@ -1150,7 +1224,12 @@ export function TelaSumulaIntegrada({
                     className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"
                   >
                     <div>
-                      <strong>{evento.minutoRegulamentar}&apos;</strong> · Sai{' '}
+                      <strong>
+                        {evento.minutoRegulamentar}&apos;
+                        {evento.acrescimo ? `+${evento.acrescimo}` : ''} (
+                        {rotulosPeriodoCurto[evento.periodo]})
+                      </strong>{' '}
+                      · Sai{' '}
                       {atletasPorId.get(evento.atletaPrincipalId)
                         ?.nomeExibicao ?? 'Atleta'}{' '}
                       / Entra{' '}

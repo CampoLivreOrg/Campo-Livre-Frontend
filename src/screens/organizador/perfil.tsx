@@ -78,12 +78,16 @@ function mensagemErroPagamento(erro: unknown): {
   limparChave?: boolean;
 } {
   if (erro instanceof ErroApi) {
+    if (
+      erro.problem.codigo === 'PROVEDOR_INDISPONIVEL' ||
+      erro.problem.status === 503
+    ) {
+      return {
+        mensagem:
+          'O provedor de pagamento está temporariamente indisponível. O serviço de pagamentos não pôde responder agora — tente novamente em alguns instantes.',
+      };
+    }
     switch (erro.problem.codigo) {
-      case 'PROVEDOR_INDISPONIVEL':
-        return {
-          mensagem:
-            'O provedor de pagamento está temporariamente indisponível. Tente novamente em alguns instantes.',
-        };
       case 'CHECKOUT_JA_PENDENTE':
         return {
           mensagem:

@@ -100,7 +100,7 @@ describe('TelaCriarCampeonato', () => {
       target: { value: 'prefeitura-franca' },
     });
     fireEvent.change(screen.getByLabelText('Data prevista de início'), {
-      target: { value: '2026-09-10' },
+      target: { value: '2027-09-10' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Criar campeonato' }));
 
@@ -113,11 +113,41 @@ describe('TelaCriarCampeonato', () => {
           contexto: 'PREFEITURA',
           prefeituraId: 'prefeitura-franca',
           formato: 'PONTOS_CORRIDOS',
-          inicioPrevistoEm: '2026-09-10',
+          inicioPrevistoEm: '2027-09-10',
         },
         expect.any(String),
       ),
     );
     expect(push).toHaveBeenCalledWith('/organizador/campeonato/campeonato-9');
+  });
+
+  it('bloqueia criação com data no passado e não pré-seleciona município sem correspondência do usuário', async () => {
+    const criarCampeonato = vi.fn();
+    renderizar(criarCampeonato);
+
+    await screen.findByRole('option', { name: 'Franca — SP' });
+    expect(screen.getByLabelText('Município')).toHaveValue('');
+
+    fireEvent.change(screen.getByLabelText('Nome do campeonato'), {
+      target: { value: 'Copa Data Passada' },
+    });
+    fireEvent.change(screen.getByLabelText('Município'), {
+      target: { value: 'municipio-franca' },
+    });
+    fireEvent.change(screen.getByLabelText('Data prevista de início'), {
+      target: { value: '2020-01-01' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Criar campeonato' }));
+
+    expect(
+      await screen.findByText(
+        'A data prevista de início não pode estar no passado.',
+      ),
+    ).toBeVisible();
+    expect(screen.getByLabelText('Data prevista de início')).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+    expect(criarCampeonato).not.toHaveBeenCalled();
   });
 });

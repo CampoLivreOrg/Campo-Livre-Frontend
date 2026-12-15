@@ -141,7 +141,7 @@ describe('TelaAtletas (leaderboards integrados e protótipo)', () => {
     });
   });
 
-  it('filtra leaderboard por município usando useMunicipiosApi', async () => {
+  it('inicia recorte municipal em Todos os municípios, filtra ao selecionar e exibe legenda de pontuação', async () => {
     const perfisApi = criarPerfisApiMock();
 
     render(
@@ -151,9 +151,19 @@ describe('TelaAtletas (leaderboards integrados e protótipo)', () => {
     );
 
     await screen.findByRole('link', { name: 'Marcos Oliveira' });
+    expect(
+      screen.getByText(/Vitória \+1 · Gol \+3 · Pênalti defendido \+3/),
+    ).toBeVisible();
+    expect(screen.getByText(/3\/1\/0/)).toBeVisible();
 
     fireEvent.change(screen.getByLabelText('Recorte'), {
       target: { value: 'MUNICIPIO' },
+    });
+    const selectMunicipio = screen.getByLabelText('Município');
+    expect(selectMunicipio).toHaveValue('');
+
+    fireEvent.change(selectMunicipio, {
+      target: { value: 'mun-franca' },
     });
 
     await waitFor(() =>

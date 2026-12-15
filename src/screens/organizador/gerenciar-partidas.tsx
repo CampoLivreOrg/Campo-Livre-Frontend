@@ -13,12 +13,18 @@ import {
 
 import { CabecalhoPagina } from '@/components/layout/cabecalho-pagina';
 import { Card } from '@/components/ui/card';
+import { BannerCelebracaoCampo } from '@/components/ui/animacoes-futebol';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useCamposApi } from '@/contexts/campos-api';
 import { useModoAplicacao } from '@/contexts/modo-aplicacao';
 import { usePartidasApi } from '@/contexts/partidas-api';
 import { useSessao } from '@/hooks/use-sessao';
+import { ErroApi } from '@/services/api/problem-details';
+import {
+  rotulosEstadoPartida,
+  traduzirCodigoDominio,
+} from '@/services/campeonatos/rotulos-dominio';
 import { carregarPartidasAdministrativas } from '@/services/partidas/carregar-partidas-administrativas';
 import type {
   CategoriaAdiamento,
@@ -312,11 +318,18 @@ export function TelaGerenciarPartidas({
     searchParams.get('sumula') === 'confirmada'
       ? searchParams.get('final') === '1'
         ? 'Súmula confirmada. A final foi definida e já aparece em Partidas.'
-        : 'Súmula confirmada. O vencedor avançou no chaveamento.'
+        : searchParams.get('mataMata') === '1'
+          ? 'Súmula confirmada. O vencedor avançou no chaveamento.'
+          : 'Súmula confirmada e resultado publicado.'
       : '';
   const partidaEmOperacao = operacao
     ? agenda.find((partida) => partida.partidaId === operacao.partidaId)
     : null;
+  const detalheEmOperacao = operacao ? detalhes[operacao.partidaId] : null;
+  const exigeMotivoOperacao = Boolean(
+    operacao &&
+    (operacao.tipo !== 'AGENDAR' || detalheEmOperacao?.estado === 'ADIADA'),
+  );
 
   return (
     <>
@@ -367,7 +380,8 @@ export function TelaGerenciarPartidas({
                     </h2>
                     <p className="mt-1 text-sm text-muted-foreground">
                       Rodada {partida.rodada} ·{' '}
-                      {detalhe?.estado ?? partida.estado}
+                      {rotulosEstadoPartida[detalhe.estado] ??
+                        traduzirCodigoDominio(detalhe.estado)}
                     </p>
                     <p className="mt-1 text-sm text-muted-foreground">
                       {partida.inicioEm
@@ -375,6 +389,15 @@ export function TelaGerenciarPartidas({
                         : 'Data e horário a definir'}{' '}
                       · {partida.campo?.nome ?? 'Campo a definir'}
                     </p>
+                    {detalhe.estado === 'AGENDADA' &&
+                    !permite('REGISTRAR_WO') ? (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {detalhe.agendamento.inicioEm &&
+                        new Date(detalhe.agendamento.inicioEm) > new Date()
+                          ? 'Súmula e WO ficam disponíveis após o horário previsto de início.'
+                          : 'WO indisponível para esta partida conforme o regulamento ou estado atual.'}
+                      </p>
+                    ) : null}
                     {detalhe.resultadoPrototipo ? (
                       <p className="mt-3 font-display text-2xl font-semibold text-green-dark">
                         {detalhe.resultadoPrototipo.golsMandante} ×{' '}
@@ -387,7 +410,7 @@ export function TelaGerenciarPartidas({
                       <Button
                         size="sm"
                         variant="campoOutline"
-                        aria-label={`Agendar partida ${partida.partidaId}`}
+                        aria-label={`Agendar — ${partida.mandante.nome} × ${partida.visitante.nome}`}
                         onClick={() =>
                           abrirOperacao('AGENDAR', partida, detalhe)
                         }
@@ -399,7 +422,7 @@ export function TelaGerenciarPartidas({
                       <Button
                         size="sm"
                         variant="campoOutline"
-                        aria-label={`Reagendar partida ${partida.partidaId}`}
+                        aria-label={`Reagendar — ${partida.mandante.nome} × ${partida.visitante.nome}`}
                         onClick={() =>
                           abrirOperacao('REAGENDAR', partida, detalhe)
                         }
@@ -411,7 +434,7 @@ export function TelaGerenciarPartidas({
                       <Button
                         size="sm"
                         variant="campoOutline"
-                        aria-label={`Adiar partida ${partida.partidaId}`}
+                        aria-label={`Adiar — ${partida.mandante.nome} × ${partida.visitante.nome}`}
                         onClick={() => abrirOperacao('ADIAR', partida, detalhe)}
                       >
                         Adiar
@@ -421,7 +444,7 @@ export function TelaGerenciarPartidas({
                       <Button
                         size="sm"
                         variant="campoOutline"
-                        aria-label={`Cancelar partida ${partida.partidaId}`}
+                        aria-label={`Cancelar — ${partida.mandante.nome} × ${partida.visitante.nome}`}
                         onClick={() =>
                           abrirOperacao('CANCELAR', partida, detalhe)
                         }
@@ -433,7 +456,7 @@ export function TelaGerenciarPartidas({
                       <Button
                         size="sm"
                         variant="campo"
-                        aria-label={`Registrar WO na partida ${partida.partidaId}`}
+                        aria-label={`Registrar WO — ${partida.mandante.nome} × ${partida.visitante.nome}`}
                         onClick={() => {
                           chaveWo.current = null;
                           setPartidaWo(partida);
@@ -458,7 +481,7 @@ export function TelaGerenciarPartidas({
                         <Link
                           href={`/organizador/campeonato/${campeonatoId}/sumula?partida=${encodeURIComponent(partida.partidaId)}`}
                         >
-                          Preencher Súmula
+                          Súmula
                         </Link>
                       </Button>
                     ) : null}
@@ -554,7 +577,7 @@ export function TelaGerenciarPartidas({
                 </label>
               </div>
             ) : null}
-            {operacao.tipo !== 'AGENDAR' ? (
+            {exigeMotivoOperacao ? (
               <label
                 className="mt-4 block text-sm font-semibold"
                 htmlFor="motivo-operacao"
@@ -564,6 +587,11 @@ export function TelaGerenciarPartidas({
                   id="motivo-operacao"
                   className="mt-2"
                   value={motivo}
+                  placeholder={
+                    detalheEmOperacao?.estado === 'ADIADA'
+                      ? 'Informe o motivo do novo agendamento após adiamento'
+                      : undefined
+                  }
                   onChange={(event) => setMotivo(event.target.value)}
                 />
               </label>
@@ -653,7 +681,7 @@ export function TelaGerenciarPartidas({
                 }
                 disabled={
                   enviando ||
-                  (operacao.tipo !== 'AGENDAR' && !motivo.trim()) ||
+                  (exigeMotivoOperacao && !motivo.trim()) ||
                   ((operacao.tipo === 'AGENDAR' ||
                     operacao.tipo === 'REAGENDAR') &&
                     (!data ||
@@ -682,10 +710,9 @@ export function TelaGerenciarPartidas({
                               ).toISOString(),
                               campoId: campoId.trim(),
                               autorizacaoExternaConfirmada: true,
-                              motivo:
-                                operacao.tipo === 'REAGENDAR'
-                                  ? motivo.trim()
-                                  : null,
+                              motivo: exigeMotivoOperacao
+                                ? motivo.trim()
+                                : null,
                               versaoEsperada: detalhe.agendamento.versao,
                             },
                           );
@@ -775,7 +802,8 @@ export function TelaGerenciarPartidas({
         <Card className="mt-6 p-5">
           <div className="flex items-start justify-between gap-3">
             <h2 className="font-display text-lg font-semibold">
-              Registrar WO na partida {partidaWo.partidaId}
+              Registrar WO — {partidaWo.mandante.nome} ×{' '}
+              {partidaWo.visitante.nome}
             </h2>
             <Button
               size="sm"
@@ -900,13 +928,18 @@ export function TelaGerenciarPartidas({
                           );
                         }
                       }
-                    } catch {
+                    } catch (erroCapturado: unknown) {
                       if (
                         identidadeSessaoAtual.current === identidadeDaOperacao
                       ) {
-                        setFeedback(
-                          'Não foi possível registrar o WO. Tente novamente.',
-                        );
+                        const msg =
+                          erroCapturado instanceof ErroApi &&
+                          erroCapturado.problem.detail &&
+                          erroCapturado.problem.detail !==
+                            erroCapturado.problem.codigo
+                            ? erroCapturado.problem.detail
+                            : 'Não foi possível registrar o WO. Tente novamente.';
+                        setFeedback(msg);
                       }
                     } finally {
                       if (
@@ -925,9 +958,15 @@ export function TelaGerenciarPartidas({
         </Card>
       ) : null}
 
-      {feedback || feedbackSumula ? (
+      {!feedback && feedbackSumula ? (
+        <BannerCelebracaoCampo
+          tipo="sumula"
+          titulo={feedbackSumula}
+          className="mt-5"
+        />
+      ) : feedback ? (
         <p role="status" className="mt-5 text-sm font-semibold">
-          {feedback || feedbackSumula}
+          {feedback}
         </p>
       ) : null}
     </>

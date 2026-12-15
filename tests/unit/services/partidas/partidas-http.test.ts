@@ -257,4 +257,66 @@ describe('PartidasHttp', () => {
       { accessToken: 'token' },
     );
   });
+
+  it('preserva timeCampeonatoId nos times da agenda e do detalhe público', async () => {
+    const agenda = {
+      itens: [
+        {
+          partidaId: 'p-1',
+          campeonato: { id: 'c-1', nome: 'Liga' },
+          faseId: 'f-1',
+          rodada: 1,
+          mandante: {
+            timeId: 't-1',
+            timeCampeonatoId: 'tc-1',
+            nome: 'Time A',
+            sigla: 'TMA',
+          },
+          visitante: {
+            timeId: 't-2',
+            timeCampeonatoId: 'tc-2',
+            nome: 'Time B',
+            sigla: 'TMB',
+          },
+          inicioEm: '2026-10-01T18:00:00.000Z',
+          campo: null,
+          estado: 'AGENDADA',
+        },
+      ],
+      pagina: 1,
+      tamanho: 20,
+      totalItens: 1,
+      totalPaginas: 1,
+    };
+    const detalhe = {
+      partidaId: 'p-1',
+      mandante: {
+        timeId: 't-1',
+        timeCampeonatoId: 'tc-1',
+        nome: 'Time A',
+        sigla: 'TMA',
+        escudoUrl: null,
+      },
+      visitante: {
+        timeId: 't-2',
+        timeCampeonatoId: 'tc-2',
+        nome: 'Time B',
+        sigla: 'TMB',
+        escudoUrl: null,
+      },
+    };
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce(agenda)
+      .mockResolvedValueOnce(detalhe);
+    const api = new PartidasHttp({ request });
+
+    const lista = await api.listarAgenda({ campeonatoId: 'c-1' });
+    const item = await api.consultarPartida('p-1');
+
+    expect(lista.itens[0]?.mandante.timeCampeonatoId).toBe('tc-1');
+    expect(lista.itens[0]?.visitante.timeCampeonatoId).toBe('tc-2');
+    expect(item.mandante.timeCampeonatoId).toBe('tc-1');
+    expect(item.visitante.timeCampeonatoId).toBe('tc-2');
+  });
 });

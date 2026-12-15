@@ -413,11 +413,13 @@ export class PartidasPrototipo implements PartidasApi {
           rodada: partida.rodada,
           mandante: {
             timeId: partida.mandante.timeId,
+            timeCampeonatoId: partida.mandante.timeCampeonatoId,
             nome: partida.mandante.nome,
             sigla: mandante?.escudo ?? 'MAN',
           },
           visitante: {
             timeId: partida.visitante.timeId,
+            timeCampeonatoId: partida.visitante.timeCampeonatoId,
             nome: partida.visitante.nome,
             sigla: visitante?.escudo ?? 'VIS',
           },
@@ -467,11 +469,13 @@ export class PartidasPrototipo implements PartidasApi {
           rodada: Number.parseInt(partida.rodada.replace(/\D/g, ''), 10) || 1,
           mandante: {
             timeId: String(partida.timeCasaId),
+            timeCampeonatoId: `tc-${partida.campeonatoId}-${partida.timeCasaId}`,
             nome: mandante?.nome ?? 'Time removido',
             sigla: mandante?.escudo ?? 'TIM',
           },
           visitante: {
             timeId: String(partida.timeForaId),
+            timeCampeonatoId: `tc-${partida.campeonatoId}-${partida.timeForaId}`,
             nome: visitante?.nome ?? 'Time removido',
             sigla: visitante?.escudo ?? 'TIM',
           },
@@ -550,12 +554,14 @@ export class PartidasPrototipo implements PartidasApi {
       confrontoId: null,
       mandante: {
         timeId: String(partida.timeCasaId),
+        timeCampeonatoId: `tc-${partida.campeonatoId}-${partida.timeCasaId}`,
         nome: mandante?.nome ?? 'Mandante',
         sigla: (mandante?.nome ?? 'MAN').slice(0, 3).toLocaleUpperCase('pt-BR'),
         escudoUrl: null,
       },
       visitante: {
         timeId: String(partida.timeForaId),
+        timeCampeonatoId: `tc-${partida.campeonatoId}-${partida.timeForaId}`,
         nome: visitante?.nome ?? 'Visitante',
         sigla: (visitante?.nome ?? 'VIS')
           .slice(0, 3)
@@ -636,12 +642,14 @@ export class PartidasPrototipo implements PartidasApi {
       confrontoId: partida.confrontoId,
       mandante: {
         timeId: partida.mandante.timeId,
+        timeCampeonatoId: partida.mandante.timeCampeonatoId,
         nome: partida.mandante.nome,
         sigla: mandante?.escudo ?? 'MAN',
         escudoUrl: null,
       },
       visitante: {
         timeId: partida.visitante.timeId,
+        timeCampeonatoId: partida.visitante.timeCampeonatoId,
         nome: partida.visitante.nome,
         sigla: visitante?.escudo ?? 'VIS',
         escudoUrl: null,
