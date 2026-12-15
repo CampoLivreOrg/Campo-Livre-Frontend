@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ProvedorModoAplicacao } from '@/contexts/modo-aplicacao';
@@ -177,12 +177,14 @@ describe('TelaCampeonatosAtleta', () => {
       </ProvedorModoAplicacao>,
     );
 
-    expect(
-      await screen.findByRole('heading', { name: 'Liga em Inscrições' }),
-    ).toBeVisible();
-    expect(
-      screen.getByRole('link', { name: 'Definir elenco do campeonato' }),
-    ).toHaveAttribute('href', '/atleta/time/time-1#campeonatos-do-time');
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { name: 'Liga em Inscrições' }),
+      ).toBeVisible();
+      expect(
+        screen.getByRole('link', { name: 'Definir elenco do campeonato' }),
+      ).toHaveAttribute('href', '/atleta/time/time-1#campeonatos-do-time');
+    });
   });
 
   it('exibe estado vazio quando o atleta ainda não tem participações nem inscrições', async () => {
