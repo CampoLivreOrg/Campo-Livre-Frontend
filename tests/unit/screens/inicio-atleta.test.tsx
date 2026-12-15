@@ -72,7 +72,7 @@ describe('TelaInicioAtleta', () => {
     );
     expect(screen.getByRole('link', { name: /Tigres FC/ })).toHaveAttribute(
       'href',
-      '/times/time-2',
+      '/atleta/time/time-2',
     );
     expect(listarMeusTimes).toHaveBeenCalledWith('access-token', 1, 100);
     expect(

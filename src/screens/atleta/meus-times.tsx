@@ -14,9 +14,12 @@ export function ConteudoMeusTimes() {
   const { session, executarAutenticado } = useSessao();
   const [pagina, setPagina] = useState<PaginaTimesDaConta | null>(null);
   const [falhou, setFalhou] = useState(false);
+  const chaveSessao = session
+    ? `${session.sessionId ?? ''}:${session.account?.id ?? ''}`
+    : '';
 
   useEffect(() => {
-    if (!session) return;
+    if (!chaveSessao) return;
     let ativo = true;
     void Promise.resolve().then(() => {
       if (!ativo) return;
@@ -36,7 +39,7 @@ export function ConteudoMeusTimes() {
     return () => {
       ativo = false;
     };
-  }, [api, executarAutenticado, session]);
+  }, [api, chaveSessao, executarAutenticado]);
 
   if (!session) return <p role="status">Carregando seus times...</p>;
 
@@ -78,11 +81,7 @@ export function ConteudoMeusTimes() {
           return (
             <Link
               key={vinculo.membroId}
-              href={
-                vinculo.funcao === 'CAPITAO'
-                  ? `/atleta/time/${vinculo.time.id}`
-                  : `/times/${vinculo.time.id}`
-              }
+              href={`/atleta/time/${vinculo.time.id}`}
               className="flex items-center justify-between gap-4 py-4 text-sm hover:text-green-dark"
             >
               <span className="flex items-center gap-3">

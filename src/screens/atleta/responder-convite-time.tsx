@@ -48,7 +48,8 @@ export function TelaResponderConviteTime() {
   const [convite, setConvite] = useState<ConviteTimePorToken | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
-  const [acao, setAcao] = useState<Acao | null>(null);
+  const [acao, setAcao] = useState<Acao>('ACEITAR');
+  const [dialogAberto, setDialogAberto] = useState(false);
   const [processando, setProcessando] = useState(false);
   const [resultado, setResultado] = useState<'ACEITO' | 'RECUSADO' | null>(
     null,
@@ -65,7 +66,7 @@ export function TelaResponderConviteTime() {
       setConvite(null);
       setErro('');
       setResultado(null);
-      setAcao(null);
+      setDialogAberto(false);
       setCarregando(true);
       return executarAutenticado((accessToken) =>
         api.consultarConvitePorToken(token, accessToken),
@@ -89,7 +90,7 @@ export function TelaResponderConviteTime() {
   }, [api, executarAutenticado, identidade, token]);
 
   async function confirmar() {
-    if (!acao || !convite?.acoesPermitidas.includes(acao)) return;
+    if (!dialogAberto || !convite?.acoesPermitidas.includes(acao)) return;
     const atual = geracao.current;
     setProcessando(true);
     setErro('');
@@ -107,11 +108,11 @@ export function TelaResponderConviteTime() {
         if (geracao.current !== atual) return;
         setResultado('RECUSADO');
       }
-      setAcao(null);
+      setDialogAberto(false);
     } catch (error) {
       if (geracao.current !== atual) return;
       setErro(mensagemErro(error));
-      setAcao(null);
+      setDialogAberto(false);
     } finally {
       if (geracao.current === atual) setProcessando(false);
     }
@@ -160,7 +161,10 @@ export function TelaResponderConviteTime() {
               <Button
                 variant="campo"
                 disabled={processando}
-                onClick={() => setAcao('ACEITAR')}
+                onClick={() => {
+                  setAcao('ACEITAR');
+                  setDialogAberto(true);
+                }}
               >
                 Aceitar convite
               </Button>
@@ -169,7 +173,10 @@ export function TelaResponderConviteTime() {
               <Button
                 variant="campoOutline"
                 disabled={processando}
-                onClick={() => setAcao('RECUSAR')}
+                onClick={() => {
+                  setAcao('RECUSAR');
+                  setDialogAberto(true);
+                }}
               >
                 Recusar convite
               </Button>
@@ -184,8 +191,8 @@ export function TelaResponderConviteTime() {
       </section>
 
       <Dialog
-        open={Boolean(acao)}
-        onOpenChange={(open) => !open && setAcao(null)}
+        open={dialogAberto}
+        onOpenChange={(open) => !open && setDialogAberto(false)}
       >
         <DialogContent>
           <DialogHeader>
@@ -202,7 +209,7 @@ export function TelaResponderConviteTime() {
             <Button
               variant="campoOutline"
               disabled={processando}
-              onClick={() => setAcao(null)}
+              onClick={() => setDialogAberto(false)}
             >
               Voltar
             </Button>

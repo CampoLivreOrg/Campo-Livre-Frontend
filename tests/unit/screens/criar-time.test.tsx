@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TelaCriarTime } from '@/screens/atleta/criar-time';
 
@@ -34,7 +34,47 @@ vi.mock('@/hooks/use-sessao', () => ({
 }));
 
 describe('TelaCriarTime', () => {
-  it('cria pela porta com Município do catálogo e navega para a gestão', async () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('inicia com município vazio e exibe validação inline com aria-invalid para campos fora do padrão', async () => {
+    render(<TelaCriarTime />);
+    await screen.findByRole('option', { name: 'Franca/SP' });
+
+    const selectMunicipio = screen.getByLabelText('Município');
+    expect(selectMunicipio).toHaveValue('');
+
+    fireEvent.change(screen.getByLabelText('Nome do time'), {
+      target: { value: 'AB' },
+    });
+    fireEvent.change(screen.getByLabelText('Sigla'), {
+      target: { value: '12' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Criar Time' }));
+
+    expect(
+      await screen.findByText('O nome deve ter entre 3 e 120 caracteres.'),
+    ).toBeVisible();
+    expect(
+      screen.getByText(
+        'A sigla deve conter exatamente 3 letras maiúsculas de A a Z (ex.: AFR).',
+      ),
+    ).toBeVisible();
+    expect(screen.getByText('Selecione um município da lista.')).toBeVisible();
+    expect(screen.getByLabelText('Nome do time')).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+    expect(screen.getByLabelText('Sigla')).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+    expect(selectMunicipio).toHaveAttribute('aria-invalid', 'true');
+    expect(criarTime).not.toHaveBeenCalled();
+  });
+
+  it('cria pela porta com Município do catálogo selecionado explicitamente e navega para a gestão', async () => {
     render(<TelaCriarTime />);
     await screen.findByRole('option', { name: 'Franca/SP' });
 
@@ -43,6 +83,9 @@ describe('TelaCriarTime', () => {
     });
     fireEvent.change(screen.getByLabelText('Sigla'), {
       target: { value: 'lev' },
+    });
+    fireEvent.change(screen.getByLabelText('Município'), {
+      target: { value: 'municipio-1' },
     });
     fireEvent.change(screen.getByLabelText('Descrição pública'), {
       target: { value: '  Time comunitário  ' },

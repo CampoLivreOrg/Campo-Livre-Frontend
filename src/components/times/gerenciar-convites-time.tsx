@@ -1,10 +1,24 @@
 'use client';
 
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import {
+  type FormEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import { CampoFormulario } from '@/components/layout/campo-formulario';
 import { CartaoFormulario } from '@/components/layout/cartao-formulario';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useTimesApi } from '@/contexts/times-api';
 import { useSessao } from '@/hooks/use-sessao';
@@ -18,6 +32,10 @@ function novaChave(): string {
   return crypto.randomUUID();
 }
 
+type AlvoCancelamento =
+  | { tipo: 'atual'; conviteId: string; nome?: string | undefined }
+  | { tipo: 'pendente'; item: ConviteTimeEnviadoPendente };
+
 export function GerenciarConvitesTime({ timeId }: { timeId: string }) {
   const api = useTimesApi();
   const { executarAutenticado } = useSessao();
@@ -27,11 +45,29 @@ export function GerenciarConvitesTime({ timeId }: { timeId: string }) {
   const [convitesPendentes, setConvitesPendentes] = useState<
     ConviteTimeEnviadoPendente[]
   >([]);
+  const [linksPorConvite, setLinksPorConvite] = useState<
+    Record<string, string>
+  >({});
+  const [copiadoId, setCopiadoId] = useState<string | null>(null);
+  const [alvoCancelamento, setAlvoCancelamento] =
+    useState<AlvoCancelamento | null>(null);
   const [ocupado, setOcupado] = useState(false);
-  const [mensagem, setMensagem] = useState<string | null>(null);
+  const [sucesso, setSucesso] = useState('');
+  const [erro, setErro] = useState('');
   const chaveEnvio = useRef<string | null>(null);
   const chaveReenvio = useRef<string | null>(null);
   const chavesReenvioPendentes = useRef(new Map<string, string>());
+
+  const recarregarPendentes = useCallback(async () => {
+    try {
+      const pagina = await executarAutenticado((accessToken) =>
+        api.listarConvitesEnviados(timeId, accessToken, 1, 20),
+      );
+      setConvitesPendentes(pagina.itens);
+    } catch {
+      // mantém estado atual em caso de erro de atualização secundária
+    }
+  }, [api, executarAutenticado, timeId]);
 
   useEffect(() => {
     let ativo = true;
@@ -42,8 +78,7 @@ export function GerenciarConvitesTime({ timeId }: { timeId: string }) {
         if (ativo) setConvitesPendentes(pagina.itens);
       },
       () => {
-        if (ativo)
-          setMensagem('Não foi possível carregar os convites pendentes.');
+        if (ativo) setErro('Não foi possível carregar os convites pendentes.');
       },
     );
     return () => {
@@ -51,10 +86,25 @@ export function GerenciarConvitesTime({ timeId }: { timeId: string }) {
     };
   }, [api, executarAutenticado, timeId]);
 
+  async function copiarLink(chaveFeedback: string, link: string) {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(link);
+      }
+      setCopiadoId(chaveFeedback);
+      window.setTimeout(() => {
+        setCopiadoId((atual) => (atual === chaveFeedback ? null : atual));
+      }, 2500);
+    } catch {
+      setErro('Não foi possível copiar o link. Copie diretamente do campo.');
+    }
+  }
+
   async function buscar(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setOcupado(true);
-    setMensagem(null);
+    setErro('');
+    setSucesso('');
     setAtleta(null);
     setConvite(null);
     chaveEnvio.current = null;
@@ -64,7 +114,7 @@ export function GerenciarConvitesTime({ timeId }: { timeId: string }) {
       );
       setAtleta(resultado);
     } catch {
-      setMensagem('Nenhuma conta ativa foi encontrada para esse e-mail.');
+      setErro('Nenhuma conta ativa foi encontrada para esse e-mail.');
     } finally {
       setOcupado(false);
     }
@@ -74,7 +124,8 @@ export function GerenciarConvitesTime({ timeId }: { timeId: string }) {
     if (!atleta) return;
     chaveEnvio.current ??= novaChave();
     setOcupado(true);
-    setMensagem(null);
+    setErro('');
+    setSucesso('');
     try {
       const resultado = await executarAutenticado((accessToken) =>
         api.enviarConvite(
@@ -85,10 +136,15 @@ export function GerenciarConvitesTime({ timeId }: { timeId: string }) {
         ),
       );
       setConvite(resultado);
+      setLinksPorConvite((atuais) => ({
+        ...atuais,
+        [resultado.id]: resultado.linkCompartilhavel,
+      }));
       chaveEnvio.current = null;
-      setMensagem('Convite enviado.');
+      setSucesso('Convite enviado.');
+      void recarregarPendentes();
     } catch {
-      setMensagem('Não foi possível enviar o convite.');
+      setErro('Não foi possível enviar o convite.');
     } finally {
       setOcupado(false);
     }
@@ -98,7 +154,8 @@ export function GerenciarConvitesTime({ timeId }: { timeId: string }) {
     if (!convite) return;
     chaveReenvio.current ??= novaChave();
     setOcupado(true);
-    setMensagem(null);
+    setErro('');
+    setSucesso('');
     try {
       const resultado = await executarAutenticado((accessToken) =>
         api.reenviarConvite(
@@ -118,27 +175,15 @@ export function GerenciarConvitesTime({ timeId }: { timeId: string }) {
             }
           : atual,
       );
+      setLinksPorConvite((atuais) => ({
+        ...atuais,
+        [convite.id]: resultado.linkCompartilhavel,
+      }));
       chaveReenvio.current = null;
-      setMensagem('Convite reenviado e token rotacionado.');
+      setSucesso('Convite reenviado e token rotacionado.');
+      void recarregarPendentes();
     } catch {
-      setMensagem('Não foi possível reenviar o convite.');
-    } finally {
-      setOcupado(false);
-    }
-  }
-
-  async function cancelar() {
-    if (!convite) return;
-    setOcupado(true);
-    setMensagem(null);
-    try {
-      await executarAutenticado((accessToken) =>
-        api.cancelarConvite(timeId, convite.id, accessToken),
-      );
-      setConvite(null);
-      setMensagem('Convite cancelado.');
-    } catch {
-      setMensagem('Não foi possível cancelar o convite.');
+      setErro('Não foi possível reenviar o convite.');
     } finally {
       setOcupado(false);
     }
@@ -149,7 +194,8 @@ export function GerenciarConvitesTime({ timeId }: { timeId: string }) {
       chavesReenvioPendentes.current.get(item.conviteId) ?? novaChave();
     chavesReenvioPendentes.current.set(item.conviteId, chave);
     setOcupado(true);
-    setMensagem(null);
+    setErro('');
+    setSucesso('');
     try {
       const resposta = await executarAutenticado((accessToken) =>
         api.reenviarConvite(timeId, item.conviteId, accessToken, chave),
@@ -162,29 +208,44 @@ export function GerenciarConvitesTime({ timeId }: { timeId: string }) {
             : atual,
         ),
       );
-      setMensagem(
-        `Convite reenviado. Novo link: ${resposta.linkCompartilhavel}`,
-      );
+      setLinksPorConvite((atuais) => ({
+        ...atuais,
+        [item.conviteId]: resposta.linkCompartilhavel,
+      }));
+      setSucesso('Convite reenviado com novo link compartilhável.');
     } catch {
-      setMensagem('Não foi possível reenviar o convite.');
+      setErro('Não foi possível reenviar o convite.');
     } finally {
       setOcupado(false);
     }
   }
 
-  async function cancelarPendente(item: ConviteTimeEnviadoPendente) {
+  async function confirmarCancelamento() {
+    if (!alvoCancelamento) return;
     setOcupado(true);
-    setMensagem(null);
+    setErro('');
+    setSucesso('');
+    const conviteId =
+      alvoCancelamento.tipo === 'atual'
+        ? alvoCancelamento.conviteId
+        : alvoCancelamento.item.conviteId;
+
     try {
       await executarAutenticado((accessToken) =>
-        api.cancelarConvite(timeId, item.conviteId, accessToken),
+        api.cancelarConvite(timeId, conviteId, accessToken),
       );
       setConvitesPendentes((atuais) =>
-        atuais.filter((atual) => atual.conviteId !== item.conviteId),
+        atuais.filter((atual) => atual.conviteId !== conviteId),
       );
-      setMensagem('Convite cancelado.');
+      if (convite?.id === conviteId) {
+        setConvite(null);
+      }
+      setAlvoCancelamento(null);
+      setSucesso('Convite cancelado.');
+      void recarregarPendentes();
     } catch {
-      setMensagem('Não foi possível cancelar o convite.');
+      setAlvoCancelamento(null);
+      setErro('Não foi possível cancelar o convite.');
     } finally {
       setOcupado(false);
     }
@@ -211,7 +272,11 @@ export function GerenciarConvitesTime({ timeId }: { timeId: string }) {
               id="email-atleta"
               type="email"
               value={email}
-              onChange={(event) => setEmail(event.target.value)}
+              placeholder="atleta@exemplo.com"
+              onChange={(event) => {
+                setEmail(event.target.value);
+                setErro('');
+              }}
               required
             />
           </CampoFormulario>
@@ -242,61 +307,29 @@ export function GerenciarConvitesTime({ timeId }: { timeId: string }) {
           </div>
         ) : null}
 
-        {convitesPendentes.length > 0 ? (
-          <div className="space-y-3 border-t border-border pt-4">
-            <h3 className="font-display text-lg font-bold">
-              Convites pendentes
-            </h3>
-            {convitesPendentes.map((item) => (
-              <article
-                key={item.conviteId}
-                className="border-l-2 border-accent pl-3 text-sm"
-              >
-                <p className="font-semibold">{item.destinatario.nome}</p>
-                <p>@{item.destinatario.nomeUsuario}</p>
-                <p>{item.destinatario.emailMascarado}</p>
-                <p>
-                  Expira em {new Date(item.expiraEm).toLocaleString('pt-BR')}
-                </p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {item.acoesPermitidas.includes('REENVIAR') ? (
-                    <Button
-                      type="button"
-                      variant="campoOutline"
-                      disabled={ocupado}
-                      onClick={() => void reenviarPendente(item)}
-                    >
-                      Reenviar convite para {item.destinatario.nome}
-                    </Button>
-                  ) : null}
-                  {item.acoesPermitidas.includes('CANCELAR') ? (
-                    <Button
-                      type="button"
-                      variant="campoOutline"
-                      disabled={ocupado}
-                      onClick={() => void cancelarPendente(item)}
-                    >
-                      Cancelar convite para {item.destinatario.nome}
-                    </Button>
-                  ) : null}
-                </div>
-              </article>
-            ))}
-          </div>
-        ) : null}
-
         {convite ? (
           <div className="space-y-3 rounded-md border border-border p-3 text-sm">
-            <p className="font-semibold">Convite pendente</p>
+            <p className="font-semibold">Convite enviado</p>
             <p>
               Expira em {new Date(convite.expiraEm).toLocaleString('pt-BR')}
             </p>
             <CampoFormulario label="Link compartilhável" htmlFor="link-convite">
-              <Input
-                id="link-convite"
-                value={convite.linkCompartilhavel}
-                readOnly
-              />
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Input
+                  id="link-convite"
+                  value={convite.linkCompartilhavel}
+                  readOnly
+                />
+                <Button
+                  type="button"
+                  variant="campoOutline"
+                  onClick={() =>
+                    void copiarLink(convite.id, convite.linkCompartilhavel)
+                  }
+                >
+                  {copiadoId === convite.id ? 'Link copiado!' : 'Copiar link'}
+                </Button>
+              </div>
             </CampoFormulario>
             <div className="flex flex-wrap gap-3">
               <Button
@@ -311,7 +344,13 @@ export function GerenciarConvitesTime({ timeId }: { timeId: string }) {
                 type="button"
                 variant="campoOutline"
                 disabled={ocupado}
-                onClick={() => void cancelar()}
+                onClick={() =>
+                  setAlvoCancelamento({
+                    tipo: 'atual',
+                    conviteId: convite.id,
+                    nome: atleta?.nome,
+                  })
+                }
               >
                 Cancelar convite
               </Button>
@@ -319,12 +358,127 @@ export function GerenciarConvitesTime({ timeId }: { timeId: string }) {
           </div>
         ) : null}
 
-        {mensagem ? (
-          <p role="status" className="text-sm">
-            {mensagem}
+        {convitesPendentes.length > 0 ? (
+          <div className="space-y-3 border-t border-border pt-4">
+            <h3 className="font-display text-lg font-bold">
+              Convites pendentes
+            </h3>
+            {convitesPendentes.map((item) => {
+              const linkGerado = linksPorConvite[item.conviteId];
+              return (
+                <article
+                  key={item.conviteId}
+                  className="space-y-2 border-l-2 border-accent pl-3 text-sm"
+                >
+                  <div>
+                    <p className="font-semibold">{item.destinatario.nome}</p>
+                    <p>@{item.destinatario.nomeUsuario}</p>
+                    <p>{item.destinatario.emailMascarado}</p>
+                    <p>
+                      Expira em{' '}
+                      {new Date(item.expiraEm).toLocaleString('pt-BR')}
+                    </p>
+                  </div>
+                  {linkGerado ? (
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <Input
+                        aria-label={`Link do convite para ${item.destinatario.nome}`}
+                        value={linkGerado}
+                        readOnly
+                      />
+                      <Button
+                        type="button"
+                        variant="campoOutline"
+                        onClick={() =>
+                          void copiarLink(item.conviteId, linkGerado)
+                        }
+                      >
+                        {copiadoId === item.conviteId
+                          ? 'Link copiado!'
+                          : 'Copiar link'}
+                      </Button>
+                    </div>
+                  ) : null}
+                  <div className="flex flex-wrap gap-2">
+                    {item.acoesPermitidas.includes('REENVIAR') ? (
+                      <Button
+                        type="button"
+                        variant="campoOutline"
+                        disabled={ocupado}
+                        onClick={() => void reenviarPendente(item)}
+                      >
+                        Reenviar convite para {item.destinatario.nome}
+                      </Button>
+                    ) : null}
+                    {item.acoesPermitidas.includes('CANCELAR') ? (
+                      <Button
+                        type="button"
+                        variant="campoOutline"
+                        disabled={ocupado}
+                        onClick={() =>
+                          setAlvoCancelamento({ tipo: 'pendente', item })
+                        }
+                      >
+                        Cancelar convite para {item.destinatario.nome}
+                      </Button>
+                    ) : null}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        ) : null}
+
+        {sucesso ? (
+          <p role="status" className="text-sm font-semibold text-green-dark">
+            {sucesso}
+          </p>
+        ) : null}
+
+        {erro ? (
+          <p role="alert" className="text-sm text-danger">
+            {erro}
           </p>
         ) : null}
       </CartaoFormulario>
+
+      <Dialog
+        open={Boolean(alvoCancelamento)}
+        onOpenChange={(open) => !open && setAlvoCancelamento(null)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Cancelar convite</DialogTitle>
+            <DialogDescription>
+              Ao cancelar este convite
+              {alvoCancelamento?.tipo === 'pendente'
+                ? ` para ${alvoCancelamento.item.destinatario.nome}`
+                : alvoCancelamento?.nome
+                  ? ` para ${alvoCancelamento.nome}`
+                  : ''}
+              , o link atual deixará de funcionar imediatamente.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="campoOutline"
+              disabled={ocupado}
+              onClick={() => setAlvoCancelamento(null)}
+            >
+              Voltar
+            </Button>
+            <Button
+              type="button"
+              variant="campo"
+              disabled={ocupado}
+              onClick={() => void confirmarCancelamento()}
+            >
+              {ocupado ? 'Cancelando...' : 'Confirmar cancelamento'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }
