@@ -23,6 +23,7 @@ test('cadastro novo confirma o e-mail antes de entrar sem vínculos automáticos
   await page.goto('/cadastro');
   await expect(page.getByLabel('Município')).toContainText('Franca — SP');
   await expect(page.getByLabel('Município')).toBeEnabled();
+  await page.getByLabel('Município').selectOption({ label: 'Franca — SP' });
   await page.getByLabel('Nome completo').fill('Ana Souza');
   await page.getByLabel('Nome de usuário').fill('anasouzae2e');
   await page.getByLabel('E-mail').fill('ana-e2e@campolivre.test');
@@ -30,7 +31,7 @@ test('cadastro novo confirma o e-mail antes de entrar sem vínculos automáticos
   await page.getByLabel('CPF').fill('123.456.789-01');
   await page.getByLabel('Número do RG').fill('12.345.678-9');
   await page.getByLabel('Órgão expedidor').fill('SSP');
-  await page.getByLabel('UF do RG').fill('SP');
+  await page.getByLabel('UF do RG').selectOption('SP');
   await page.getByLabel('Data de nascimento').fill('2000-01-01');
   await page.getByLabel('Senha', { exact: true }).fill('Senha12!');
   await page.getByLabel('Confirmar senha').fill('Senha12!');
@@ -97,7 +98,7 @@ test('conta sem vínculos entra em uma área pessoal vazia', async ({ page }) =>
   await expect(
     page.getByText('Você ainda não participa de nenhum time'),
   ).toBeVisible();
-  await expect(page.getByText('Nenhum campeonato organizado')).toBeVisible();
+  await expect(page.getByText('Ative a área de organizador')).toBeVisible();
   await expect(
     page.getByRole('link', { name: 'Entrar em um time' }),
   ).toBeVisible();
