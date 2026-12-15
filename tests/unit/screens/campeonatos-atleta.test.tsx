@@ -153,7 +153,7 @@ describe('TelaCampeonatosAtleta', () => {
           campeonatoId: 'camp-insc',
           campeonatoNome: 'Liga em Inscrições',
           status: 'ACEITO',
-          expiraEm: '2026-12-01T00:00:00.000Z',
+          expiraEm: '2099-12-01T00:00:00.000Z',
         },
       ],
       pagina: 1,
