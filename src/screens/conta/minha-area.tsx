@@ -2,6 +2,7 @@
 
 import {
   ArrowRight,
+  BellRing,
   CheckCircle2,
   MapPin,
   Search,
@@ -14,9 +15,11 @@ import Link from 'next/link';
 import { redirect, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
+import { BotaoSair } from '@/components/autenticacao/botao-sair';
 import { usePrefeiturasApi } from '@/contexts/prefeituras-api';
 import { useSessao } from '@/hooks/use-sessao';
 import { useTimesApi } from '@/contexts/times-api';
+import type { GestaoPrefeiturasApi } from '@/services/prefeituras/gestao-prefeituras-api';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -49,6 +52,7 @@ export function TelaMinhaArea() {
     hydrated,
     enableOrganizer,
     switchContext,
+    signOut,
     executarAutenticado,
     reconciliarVinculosTimes,
     reconciliarVinculosPrefeituras,
@@ -59,6 +63,9 @@ export function TelaMinhaArea() {
   const [activationOpen, setActivationOpen] = useState(false);
   const [ativando, setAtivando] = useState(false);
   const [erroAtivacao, setErroAtivacao] = useState('');
+  const [convitesPrefeituraPendentes, setConvitesPrefeituraPendentes] =
+    useState(0);
+  const [convitesTimePendentes, setConvitesTimePendentes] = useState(0);
   const [vinculosCarregadosSessao, setVinculosCarregadosSessao] = useState<
     string | null
   >(null);
@@ -68,30 +75,63 @@ export function TelaMinhaArea() {
   useEffect(() => {
     if (!hydrated || !sessaoId || modoPrototipo) return;
     let ativo = true;
+    const prefeiturasComConvites =
+      prefeiturasApi as Partial<GestaoPrefeiturasApi>;
     void Promise.allSettled([
       executarAutenticado((token) => timesApi.listarMeusTimes(token, 1, 100)),
       executarAutenticado((token) =>
         prefeiturasApi.listarMinhasPrefeituras(token, 1, 100),
       ),
-    ]).then(([resultadoTimes, resultadoPrefeituras]) => {
-      if (!ativo) return;
-      if (resultadoTimes.status === 'fulfilled') {
-        reconciliarVinculosTimes(
-          resultadoTimes.value.itens.map((vinculo) => ({
-            timeId: vinculo.time.id,
-            funcao: vinculo.funcao,
-          })),
-        );
-      }
-      if (resultadoPrefeituras.status === 'fulfilled') {
-        reconciliarVinculosPrefeituras?.(
-          resultadoPrefeituras.value.itens
-            .filter((vinculo) => vinculo.prefeitura.status === 'ATIVA')
-            .map((vinculo) => vinculo.prefeitura.id),
-        );
-      }
-      setVinculosCarregadosSessao(sessaoId);
-    });
+      typeof prefeiturasComConvites.listarConvitesRecebidos === 'function'
+        ? executarAutenticado((token) =>
+            prefeiturasComConvites.listarConvitesRecebidos!(token, 1, 20),
+          )
+        : Promise.resolve(null),
+      typeof timesApi.listarMeusConvites === 'function'
+        ? executarAutenticado((token) =>
+            timesApi.listarMeusConvites(token, 1, 20),
+          )
+        : Promise.resolve(null),
+    ]).then(
+      ([
+        resultadoTimes,
+        resultadoPrefeituras,
+        resultadoConvitesPrefeitura,
+        resultadoConvitesTime,
+      ]) => {
+        if (!ativo) return;
+        if (resultadoTimes.status === 'fulfilled') {
+          reconciliarVinculosTimes(
+            resultadoTimes.value.itens.map((vinculo) => ({
+              timeId: vinculo.time.id,
+              funcao: vinculo.funcao,
+            })),
+          );
+        }
+        if (resultadoPrefeituras.status === 'fulfilled') {
+          reconciliarVinculosPrefeituras?.(
+            resultadoPrefeituras.value.itens
+              .filter((vinculo) => vinculo.prefeitura.status === 'ATIVA')
+              .map((vinculo) => vinculo.prefeitura.id),
+          );
+        }
+        if (
+          resultadoConvitesPrefeitura.status === 'fulfilled' &&
+          resultadoConvitesPrefeitura.value
+        ) {
+          setConvitesPrefeituraPendentes(
+            resultadoConvitesPrefeitura.value.itens.length,
+          );
+        }
+        if (
+          resultadoConvitesTime.status === 'fulfilled' &&
+          resultadoConvitesTime.value
+        ) {
+          setConvitesTimePendentes(resultadoConvitesTime.value.itens.length);
+        }
+        setVinculosCarregadosSessao(sessaoId);
+      },
+    );
     return () => {
       ativo = false;
     };
@@ -162,7 +202,15 @@ export function TelaMinhaArea() {
               <h1 className="truncate font-display text-4xl leading-none font-bold tracking-[0.01em] text-white uppercase sm:text-5xl">
                 {session.account.name}
               </h1>
-              <p className="mt-2 flex items-center gap-1.5 text-sm text-white/75 sm:text-base">
+              <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-white/80">
+                {session.minhaConta.nomeUsuario ? (
+                  <span className="font-medium">
+                    @{session.minhaConta.nomeUsuario}
+                  </span>
+                ) : null}
+                <span>{session.minhaConta.email || session.account.email}</span>
+              </p>
+              <p className="mt-1.5 flex items-center gap-1.5 text-sm text-white/75 sm:text-base">
                 <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
                 {city}
               </p>
@@ -172,15 +220,93 @@ export function TelaMinhaArea() {
           <div className="max-w-md border-l border-white/25 px-4 py-3 text-sm leading-6 text-white/75">
             Este é o perfil da conta criada. Times, campeonatos e outras
             capacidades aparecem conforme seus vínculos no CampoLivre.
-            <Link
-              href="/minha-conta"
-              className="mt-3 block font-semibold text-white underline underline-offset-4"
-            >
-              Consultar dados da conta
-            </Link>
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <Link
+                href="/minha-conta"
+                className="font-semibold text-white underline underline-offset-4"
+              >
+                Consultar dados da conta
+              </Link>
+              <BotaoSair
+                label="Sair"
+                className="border-white/30 bg-white/10 text-white hover:border-white hover:bg-white/20 hover:text-white"
+                onConfirm={async () => {
+                  await signOut?.();
+                  (router.replace ?? router.push)('/login');
+                }}
+              />
+            </div>
           </div>
         </div>
       </section>
+
+      {isAdministrator ? (
+        <section
+          aria-label="Administração Global"
+          className="mt-6 flex flex-col gap-4 border-y-2 border-navy-dark bg-navy-dark/5 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div>
+            <p className="text-xs font-semibold tracking-[0.12em] text-navy-mid uppercase">
+              Autoridade administrativa
+            </p>
+            <p className="mt-1 font-display text-2xl font-bold text-navy-dark uppercase">
+              Administração Global
+            </p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Gerencie administradores, contas e prefeituras do CampoLivre.
+            </p>
+          </div>
+          <Button asChild tone="navy">
+            <Link href="/administracao/administradores">
+              Abrir Administração Global
+            </Link>
+          </Button>
+        </section>
+      ) : null}
+
+      {convitesPrefeituraPendentes > 0 || convitesTimePendentes > 0 ? (
+        <section
+          aria-label="Convites pendentes"
+          className="mt-6 flex flex-col gap-3 border-l-4 border-accent bg-card px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="flex items-start gap-3">
+            <BellRing
+              className="mt-0.5 h-5 w-5 shrink-0 text-green-dark"
+              aria-hidden="true"
+            />
+            <div className="text-sm">
+              <p className="font-semibold text-foreground">
+                Você possui convites pendentes
+              </p>
+              <p className="text-muted-foreground">
+                {convitesPrefeituraPendentes > 0
+                  ? `${convitesPrefeituraPendentes} convite(s) de Prefeitura`
+                  : null}
+                {convitesPrefeituraPendentes > 0 && convitesTimePendentes > 0
+                  ? ' · '
+                  : null}
+                {convitesTimePendentes > 0
+                  ? `${convitesTimePendentes} convite(s) de time`
+                  : null}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {convitesPrefeituraPendentes > 0 ? (
+              <Button asChild variant="campo" tone="navy">
+                <Link href="/minha-conta/convites-prefeitura">
+                  Ver convites de Prefeitura
+                </Link>
+              </Button>
+            ) : null}
+            {convitesTimePendentes > 0 ? (
+              <Button asChild variant="campoOutline" tone="green">
+                <Link href="/atleta/time/buscar">Ver convites de time</Link>
+              </Button>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
 
       {(!prefeituraVinculada && !hasTeam) || !organizerEnabled ? (
         <div className="mt-6 grid gap-5 lg:grid-cols-2">
@@ -415,22 +541,6 @@ export function TelaMinhaArea() {
         </section>
       ) : null}
 
-      {isAdministrator ? (
-        <div className="mt-6 border-y border-border bg-card px-5 py-4">
-          <p className="font-display text-lg font-semibold text-green-dark">
-            Administração Global
-          </p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Gerencie contas e autoridades administrativas do CampoLivre.
-          </p>
-          <Button asChild className="mt-3" tone="navy">
-            <Link href="/administracao/administradores">
-              Abrir Administração Global
-            </Link>
-          </Button>
-        </div>
-      ) : null}
-
       <p className="mt-6 rounded-md border border-border/70 bg-card px-5 py-4 text-sm leading-6 text-muted-foreground">
         Novas áreas aparecem somente quando sua conta ganha um vínculo com um
         time ou campeonato. Nenhum papel é atribuído automaticamente.
@@ -443,8 +553,8 @@ export function TelaMinhaArea() {
             <DialogDescription>
               Você poderá criar e administrar campeonatos conforme seus
               vínculos. A ativação não concede acesso a campeonatos de terceiros
-              nem cria autoridade global. Esta habilitação não pode ser desfeita
-              no MVP.
+              nem cria autoridade global. Uma vez habilitado, o perfil de
+              organizador permanece ativo na sua conta.
             </DialogDescription>
           </DialogHeader>
           <div className="rounded-md bg-muted p-4 text-sm text-muted-foreground">

@@ -18,9 +18,20 @@ function mensagemConfirmacao(error: unknown): string {
       TOKEN_JA_UTILIZADO: 'Este link de reativação já foi utilizado.',
       PRAZO_ENCERRADO: 'O prazo de reativação foi encerrado.',
       ELIMINACAO_INICIADA: 'A eliminação da conta já foi iniciada.',
+      LIMITE_EXCEDIDO:
+        'Muitas tentativas foram realizadas. Aguarde antes de tentar novamente.',
     };
     const mensagem = mensagens[error.problem.codigo ?? ''];
     if (mensagem) return mensagem;
+    if (error.problem.status === 409) {
+      return 'Este link de reativação já foi utilizado.';
+    }
+    if (error.problem.status === 410) {
+      return 'O link de reativação expirou.';
+    }
+    if (error.problem.status === 400) {
+      return 'O link de reativação é inválido.';
+    }
   }
   return 'Não foi possível reativar a conta com este link.';
 }

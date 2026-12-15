@@ -2,7 +2,7 @@
 
 import { Plus } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { BarraBusca } from '@/components/layout/barra-busca';
 import { CabecalhoPagina } from '@/components/layout/cabecalho-pagina';
@@ -130,6 +130,14 @@ function TelaCamposPrefeituraIntegrada() {
   const prefeiturasApi = usePrefeiturasApi();
   const camposApi = useCamposApi();
   const { session, executarAutenticado } = useSessao();
+  const prefeiturasApiRef = useRef(prefeiturasApi);
+  const camposApiRef = useRef(camposApi);
+  const executarAutenticadoRef = useRef(executarAutenticado);
+  useEffect(() => {
+    prefeiturasApiRef.current = prefeiturasApi;
+    camposApiRef.current = camposApi;
+    executarAutenticadoRef.current = executarAutenticado;
+  }, [camposApi, executarAutenticado, prefeiturasApi]);
   const identidade = session?.account.id ?? null;
 
   const [busca, setBusca] = useState('');
@@ -149,29 +157,31 @@ function TelaCamposPrefeituraIntegrada() {
   useEffect(() => {
     if (!identidade) return;
     let ativo = true;
-    void executarAutenticado((accessToken) =>
-      prefeiturasApi.listarMinhasPrefeituras(accessToken, 1, 100),
-    ).then(
-      (pagina) => {
-        if (!ativo) return;
-        const ativas = pagina.itens.filter(
-          (item) => item.prefeitura.status === 'ATIVA',
-        );
-        const lista = ativas.length > 0 ? ativas : pagina.itens;
-        setEstadoPrefeituras({ identidade, itens: lista, falhou: false });
-        setPrefeituraSelecionadaId(
-          (atual) => atual || lista[0]?.prefeitura.id || '',
-        );
-      },
-      () => {
-        if (!ativo) return;
-        setEstadoPrefeituras({ identidade, itens: [], falhou: true });
-      },
-    );
+    void executarAutenticadoRef
+      .current((accessToken) =>
+        prefeiturasApiRef.current.listarMinhasPrefeituras(accessToken, 1, 100),
+      )
+      .then(
+        (pagina) => {
+          if (!ativo) return;
+          const ativas = pagina.itens.filter(
+            (item) => item.prefeitura.status === 'ATIVA',
+          );
+          const lista = ativas.length > 0 ? ativas : pagina.itens;
+          setEstadoPrefeituras({ identidade, itens: lista, falhou: false });
+          setPrefeituraSelecionadaId(
+            (atual) => atual || lista[0]?.prefeitura.id || '',
+          );
+        },
+        () => {
+          if (!ativo) return;
+          setEstadoPrefeituras({ identidade, itens: [], falhou: true });
+        },
+      );
     return () => {
       ativo = false;
     };
-  }, [executarAutenticado, identidade, prefeiturasApi]);
+  }, [identidade]);
 
   const prefeiturasCarregadas = estadoPrefeituras.identidade === identidade;
   const prefeituras = prefeiturasCarregadas ? estadoPrefeituras.itens : [];
@@ -189,7 +199,7 @@ function TelaCamposPrefeituraIntegrada() {
     let ativo = true;
     void Promise.all(
       STATUS_OPERACIONAIS.map((statusOperacional) =>
-        camposApi.listarCampos({
+        camposApiRef.current.listarCampos({
           municipioId,
           statusOperacional,
           pagina: 1,
@@ -218,7 +228,7 @@ function TelaCamposPrefeituraIntegrada() {
     return () => {
       ativo = false;
     };
-  }, [camposApi, municipioId]);
+  }, [municipioId]);
 
   const carregandoCampos =
     Boolean(municipioId) && estadoCampos.municipioId !== municipioId;
@@ -243,6 +253,9 @@ function TelaCamposPrefeituraIntegrada() {
   const subtitulo = prefeituraAtual
     ? `${prefeituraAtual.prefeitura.nomeOficial} · ${prefeituraAtual.prefeitura.municipio.nome}/${prefeituraAtual.prefeitura.municipio.uf}`
     : 'Infraestrutura esportiva vinculada ao seu município';
+  const podeAlterarCampos =
+    prefeituraAtual?.papel === 'RESPONSAVEL' &&
+    prefeituraAtual.prefeitura.status === 'ATIVA';
 
   return (
     <>
@@ -250,13 +263,41 @@ function TelaCamposPrefeituraIntegrada() {
         title="Campos cadastrados"
         subtitle={subtitulo}
         actions={
-          <Button variant="campoOutline" tone="navy" className="py-2.5" asChild>
-            <Link href="/prefeitura/campos/novo">
+          podeAlterarCampos ? (
+            <Button
+              variant="campoOutline"
+              tone="navy"
+              className="py-2.5"
+              asChild
+            >
+              <Link href="/prefeitura/campos/novo">
+                <Plus className="h-4 w-4" aria-hidden="true" /> Novo campo
+              </Link>
+            </Button>
+          ) : prefeituraAtual ? (
+            <Button
+              type="button"
+              variant="campoOutline"
+              tone="navy"
+              className="py-2.5"
+              disabled
+              title="Somente o responsável pela prefeitura pode alterar campos."
+            >
               <Plus className="h-4 w-4" aria-hidden="true" /> Novo campo
-            </Link>
-          </Button>
+            </Button>
+          ) : null
         }
       />
+
+      {prefeituraAtual && !podeAlterarCampos ? (
+        <p
+          role="status"
+          className="rounded-md border border-border bg-card px-4 py-3 text-sm text-muted-foreground"
+        >
+          Somente o responsável pela prefeitura pode alterar campos. Você pode
+          consultar a lista e abrir a página pública de cada campo.
+        </p>
+      ) : null}
 
       {!prefeiturasCarregadas && !falhouPrefeituras ? (
         <p role="status" className="text-sm text-muted-foreground">
@@ -389,11 +430,23 @@ function TelaCamposPrefeituraIntegrada() {
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <Button variant="campoOutline" tone="navy" asChild>
-                      <Link href={`/prefeitura/campos/${campo.id}`}>
+                    {podeAlterarCampos ? (
+                      <Button variant="campoOutline" tone="navy" asChild>
+                        <Link href={`/prefeitura/campos/${campo.id}`}>
+                          Gerenciar campo
+                        </Link>
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="campoOutline"
+                        tone="navy"
+                        disabled
+                        title="Somente o responsável pela prefeitura pode alterar campos."
+                      >
                         Gerenciar campo
-                      </Link>
-                    </Button>
+                      </Button>
+                    )}
                     <Button variant="campoOutline" tone="green" asChild>
                       <Link href={`/campos/${campo.id}`}>Página pública</Link>
                     </Button>

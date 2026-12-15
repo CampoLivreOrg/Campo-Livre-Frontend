@@ -14,6 +14,30 @@ import { LayoutAutenticacao } from '@/layouts/autenticacao';
 import { ErroApi, mapearErrosDeCampo } from '@/services/api/problem-details';
 import { obterDestinoPosLogin } from '@/services/autenticacao/navegacao-sessao';
 
+function resolverReturnToSeguro(): string | null {
+  if (typeof window === 'undefined') return null;
+  const candidato = new URLSearchParams(window.location.search)
+    .get('returnTo')
+    ?.trim();
+  if (
+    !candidato ||
+    !candidato.startsWith('/') ||
+    candidato.startsWith('//') ||
+    candidato.includes('\\')
+  ) {
+    return null;
+  }
+  if (
+    candidato === '/login' ||
+    candidato.startsWith('/login?') ||
+    candidato === '/cadastro' ||
+    candidato.startsWith('/conta-desativada')
+  ) {
+    return null;
+  }
+  return candidato;
+}
+
 function mensagemLogin(error: unknown): string {
   if (error instanceof ErroApi) {
     if (error.problem.codigo === 'CREDENCIAIS_INVALIDAS') {
@@ -23,7 +47,7 @@ function mensagemLogin(error: unknown): string {
       return 'Confirme seu e-mail antes de entrar.';
     }
     if (error.problem.codigo === 'CONTA_INAPTA') {
-      return 'Esta conta não está disponível para acesso.';
+      return 'Esta conta está desativada ou indisponível para acesso.';
     }
     if (error.problem.status === 429) {
       return 'Muitas tentativas. Aguarde um pouco e tente novamente.';
@@ -80,7 +104,8 @@ export function TelaLogin() {
 
             try {
               const session = await signIn(email, senha);
-              router.push(obterDestinoPosLogin(null, session));
+              const destinoSeguro = resolverReturnToSeguro();
+              router.push(destinoSeguro ?? obterDestinoPosLogin(null, session));
             } catch (error) {
               const errosMapeados =
                 error instanceof ErroApi
@@ -108,7 +133,7 @@ export function TelaLogin() {
               aria-invalid={Boolean(errosCampos.email)}
               aria-describedby={errosCampos.email ? 'erro-email' : undefined}
               placeholder="seu@email.com"
-              className="h-11"
+              className={errosCampos.email ? 'h-11 border-destructive' : 'h-11'}
             />
             {errosCampos.email ? (
               <p id="erro-email" className="text-sm text-destructive">
@@ -128,7 +153,9 @@ export function TelaLogin() {
                 aria-invalid={Boolean(errosCampos.senha)}
                 aria-describedby={errosCampos.senha ? 'erro-senha' : undefined}
                 placeholder="Digite sua senha"
-                className="h-11"
+                className={
+                  errosCampos.senha ? 'h-11 border-destructive' : 'h-11'
+                }
               />
               {errosCampos.senha ? (
                 <p id="erro-senha" className="text-sm text-destructive">

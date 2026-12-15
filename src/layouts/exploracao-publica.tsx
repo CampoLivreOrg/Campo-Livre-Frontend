@@ -15,9 +15,10 @@ import {
   X,
 } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useRef, useState, type ReactNode } from 'react';
 
+import { BotaoSair } from '@/components/autenticacao/botao-sair';
 import { obterInicioSessao } from '@/services/autenticacao/navegacao-sessao';
 import { useSessao } from '@/hooks/use-sessao';
 import {
@@ -74,9 +75,16 @@ function ExploreNavigation({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 export function LayoutExploracao({ children }: { children: ReactNode }) {
-  const { session } = useSessao();
+  const router = useRouter();
+  const { session, signOut } = useSessao();
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenuRef = useRef<HTMLButtonElement>(null);
+
+  async function sair() {
+    setMenuOpen(false);
+    await signOut?.();
+    router.replace('/login');
+  }
 
   if (session?.activeContext === 'atleta') {
     return <LayoutAtleta>{children}</LayoutAtleta>;
@@ -136,15 +144,22 @@ export function LayoutExploracao({ children }: { children: ReactNode }) {
 
             <div className="ml-auto flex items-center gap-2">
               {accountHome ? (
-                <Link
-                  href={accountHome}
-                  className={cn(
-                    'inline-flex min-h-11 items-center rounded-md bg-green-dark px-4 text-sm font-semibold text-white transition-colors duration-150 hover:bg-navy-dark',
-                    interactiveFocus,
-                  )}
-                >
-                  Minha área
-                </Link>
+                <>
+                  <Link
+                    href={accountHome}
+                    className={cn(
+                      'inline-flex min-h-11 items-center rounded-md bg-green-dark px-4 text-sm font-semibold text-white transition-colors duration-150 hover:bg-navy-dark',
+                      interactiveFocus,
+                    )}
+                  >
+                    Minha área
+                  </Link>
+                  <BotaoSair
+                    label="Sair"
+                    onConfirm={sair}
+                    className={interactiveFocus}
+                  />
+                </>
               ) : (
                 <>
                   <Link
@@ -230,6 +245,11 @@ export function LayoutExploracao({ children }: { children: ReactNode }) {
                     >
                       <User className="h-4 w-4" aria-hidden="true" /> Minha área
                     </Link>
+                    <BotaoSair
+                      label="Sair da conta"
+                      onConfirm={sair}
+                      className="mt-2 w-full border-white/20 bg-transparent text-white hover:border-white hover:bg-white/10 hover:text-white focus-visible:ring-white"
+                    />
                   </>
                 ) : (
                   <>

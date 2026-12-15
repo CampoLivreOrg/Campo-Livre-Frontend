@@ -247,4 +247,55 @@ describe('TelaCamposPrefeitura', () => {
     );
     expect(mocks.listarMinhasPrefeituras).not.toHaveBeenCalled();
   });
+
+  it('desabilita criação e edição de campos quando usuário é MEMBRO da Prefeitura', async () => {
+    mocks.listarMinhasPrefeituras.mockResolvedValue({
+      itens: [
+        {
+          membroId: 'membro-2',
+          papel: 'MEMBRO',
+          iniciadoEm: '2026-01-01T00:00:00.000Z',
+          prefeitura: {
+            id: 'pref-1',
+            nomeOficial: 'Prefeitura Municipal de Franca',
+            status: 'ATIVA',
+            municipio: { id: 'mun-franca', nome: 'Franca', uf: 'SP' },
+            emailContatoPublico: 'esportes@franca.sp.gov.br',
+            telefoneContatoPublico: null,
+          },
+        },
+      ],
+      pagina: 1,
+      tamanho: 100,
+      totalItens: 1,
+      totalPaginas: 1,
+    });
+    mocks.listarCampos.mockResolvedValue({
+      itens: [
+        {
+          id: 'campo-1',
+          nome: 'Arena Municipal',
+          endereco: 'Av. Principal, 100',
+          municipio: { id: 'mun-franca', nome: 'Franca', uf: 'SP' },
+          statusOperacional: 'ATIVO',
+        },
+      ],
+      pagina: 1,
+      tamanho: 100,
+      totalItens: 1,
+      totalPaginas: 1,
+    });
+
+    render(<TelaCamposPrefeitura />);
+
+    expect(
+      await screen.findByText(
+        /Somente o responsável pela prefeitura pode alterar campos/i,
+      ),
+    ).toBeVisible();
+    expect(screen.getByRole('button', { name: /Novo campo/i })).toBeDisabled();
+    expect(
+      await screen.findByRole('button', { name: 'Gerenciar campo' }),
+    ).toBeDisabled();
+  });
 });

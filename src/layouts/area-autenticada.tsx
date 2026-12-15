@@ -1,12 +1,13 @@
 'use client';
 
-import { LogOut, Menu, X } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import type { LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
+import { BotaoSair } from '@/components/autenticacao/botao-sair';
 import { Iniciais } from '@/components/layout/iniciais';
 import { cn } from '@/utils/classes';
 
@@ -37,7 +38,7 @@ export function LayoutAreaAutenticada({
   tone: ShellTone;
   userName: string;
   userRole: string;
-  onSignOut?: () => void;
+  onSignOut?: () => void | Promise<void>;
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -132,20 +133,29 @@ export function LayoutAreaAutenticada({
             </p>
           </Link>
 
-          <div className="ml-auto flex min-w-0 items-center gap-3 border-l-2 border-accent px-3 py-1">
-            <Iniciais
-              name={userName}
-              tone={isNavy ? 'navy' : 'green'}
-              className="h-8 w-8 text-[11px]"
-            />
-            <div className="hidden min-w-0 sm:block">
-              <p className="max-w-44 truncate text-sm font-semibold text-foreground">
-                {userName}
-              </p>
-              <p className="max-w-44 truncate text-xs text-muted-foreground">
-                {userRole}
-              </p>
+          <div className="ml-auto flex min-w-0 items-center gap-3">
+            <div className="flex min-w-0 items-center gap-3 border-l-2 border-accent px-3 py-1">
+              <Iniciais
+                name={userName}
+                tone={isNavy ? 'navy' : 'green'}
+                className="h-8 w-8 text-[11px]"
+              />
+              <div className="hidden min-w-0 sm:block">
+                <p className="max-w-44 truncate text-sm font-semibold text-foreground">
+                  {userName}
+                </p>
+                <p className="max-w-44 truncate text-xs text-muted-foreground">
+                  {userRole}
+                </p>
+              </div>
             </div>
+            {onSignOut ? (
+              <BotaoSair
+                label="Sair"
+                onConfirm={onSignOut}
+                className={interactiveFocus}
+              />
+            ) : null}
           </div>
         </div>
       </header>
@@ -249,14 +259,14 @@ export function LayoutAreaAutenticada({
                   </div>
                 </div>
                 {onSignOut ? (
-                  <button
-                    type="button"
-                    onClick={onSignOut}
-                    className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-white/20 px-3 text-sm font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-                  >
-                    <LogOut className="h-4 w-4" aria-hidden="true" />
-                    Sair da conta
-                  </button>
+                  <BotaoSair
+                    label="Sair da conta"
+                    onConfirm={async () => {
+                      setMenuOpen(false);
+                      await onSignOut();
+                    }}
+                    className="mt-2 w-full border-white/20 bg-transparent text-white hover:border-white hover:bg-white/10 hover:text-white focus-visible:ring-white"
+                  />
                 ) : null}
               </div>
             </div>

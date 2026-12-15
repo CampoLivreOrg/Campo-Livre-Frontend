@@ -4,6 +4,7 @@ import type {
   EntradaEdicaoPrefeitura,
   FiltrosAdministradores,
   FiltrosPrefeiturasAdministrativas,
+  OpcoesBuscaUsuarioInstitucional,
   PaginaAdministradores,
   PaginaPrefeiturasAdministrativas,
   PaginaUsuariosInstitucionais,
@@ -23,6 +24,7 @@ export interface AdministracaoGlobalApi {
   buscarUsuarioPorEmail(
     email: string,
     accessToken: string,
+    opcoes?: OpcoesBuscaUsuarioInstitucional,
   ): Promise<PaginaUsuariosInstitucionais>;
   bloquearUsuario(
     usuarioId: string,

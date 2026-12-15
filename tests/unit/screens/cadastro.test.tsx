@@ -53,6 +53,7 @@ describe('TelaCadastro', () => {
     );
 
     await screen.findByRole('option', { name: 'Franca — SP' });
+    expect(screen.getByLabelText('Município')).toHaveValue('');
 
     preencherCampo('Nome completo', 'Ana Souza');
     preencherCampo('Nome de usuário', 'anasouza');
@@ -61,8 +62,9 @@ describe('TelaCadastro', () => {
     preencherCampo('CPF', '123.456.789-01');
     preencherCampo('Número do RG', '12.345.678-X');
     preencherCampo('Órgão expedidor', 'SSP');
-    preencherCampo('UF do RG', 'sp');
+    preencherCampo('UF do RG', 'SP');
     preencherCampo('Data de nascimento', '2000-01-01');
+    preencherCampo('Município', 'municipio-franca');
     preencherCampo('Senha', 'Senha12!');
     preencherCampo('Confirmar senha', 'Senha12!');
     fireEvent.click(screen.getByLabelText('Aceito os termos de uso'));
@@ -75,7 +77,7 @@ describe('TelaCadastro', () => {
         nome: 'Ana Souza',
         nomeUsuario: 'anasouza',
         email: 'ana@exemplo.com',
-        telefone: '(16) 99999-9999',
+        telefone: '16999999999',
         cpf: '12345678901',
         rgNumero: '12345678X',
         rgOrgaoExpedidor: 'SSP',
@@ -89,6 +91,7 @@ describe('TelaCadastro', () => {
     expect(
       screen.getByRole('heading', { name: 'Confirme seu e-mail' }),
     ).toBeVisible();
+    expect(screen.getByText('ana@exemplo.com')).toBeVisible();
     expect(
       screen.getByRole('link', { name: 'Abrir confirmação simulada' }),
     ).toHaveAttribute('href', '/confirmar-email?token=prototipo%3Acadastro-1');
@@ -135,6 +138,7 @@ describe('TelaCadastro', () => {
     preencherCampo('Órgão expedidor', 'SSP');
     preencherCampo('UF do RG', 'SP');
     preencherCampo('Data de nascimento', '2012-01-01');
+    preencherCampo('Município', 'municipio-franca');
     preencherCampo('Senha', 'Senha12!');
     preencherCampo('Confirmar senha', 'Senha12!');
     fireEvent.click(screen.getByLabelText('Aceito os termos de uso'));
@@ -150,5 +154,24 @@ describe('TelaCadastro', () => {
     expect(
       screen.queryByRole('link', { name: 'Abrir confirmação simulada' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('destaca campos inválidos e não pré-seleciona município', async () => {
+    const cadastrar = vi.fn();
+    renderizar({ cadastrar } as unknown as AutenticacaoApi, 'integrado');
+
+    await screen.findByRole('option', { name: 'Franca — SP' });
+    expect(screen.getByLabelText('Município')).toHaveValue('');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Criar conta pessoal' }),
+    );
+
+    expect(await screen.findByText('Selecione um município.')).toBeVisible();
+    expect(screen.getByLabelText('Município')).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+    expect(cadastrar).not.toHaveBeenCalled();
   });
 });

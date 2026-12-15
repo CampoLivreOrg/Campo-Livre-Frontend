@@ -1,13 +1,14 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TelaLogin } from '@/screens/publico/login';
 import { ErroApi } from '@/services/api/problem-details';
 
 const useSessaoMock = vi.fn();
+const pushMock = vi.fn();
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: pushMock }),
 }));
 
 vi.mock('@/hooks/use-sessao', () => ({
@@ -70,5 +71,46 @@ describe('TelaLogin', () => {
       'aria-invalid',
       'true',
     );
+  });
+
+  it('usa returnTo interno seguro e ignora destinos externos após login', async () => {
+    pushMock.mockReset();
+    const signIn = vi.fn().mockResolvedValue({ sessionId: 's-1' });
+    useSessaoMock.mockReturnValue({
+      hydrated: true,
+      status: 'visitante',
+      signIn,
+      erroSessao: null,
+    });
+
+    window.history.replaceState(
+      {},
+      '',
+      '/login?returnTo=%2Fminha-conta%3Faba%3Ddados',
+    );
+    const { unmount } = render(<TelaLogin />);
+    fireEvent.change(screen.getByLabelText('E-mail'), {
+      target: { value: 'a@b.com' },
+    });
+    fireEvent.change(screen.getByLabelText('Senha'), {
+      target: { value: 'Senha123!' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
+    await waitFor(() =>
+      expect(pushMock).toHaveBeenCalledWith('/minha-conta?aba=dados'),
+    );
+    unmount();
+
+    pushMock.mockReset();
+    window.history.replaceState({}, '', '/login?returnTo=//malicioso.test');
+    render(<TelaLogin />);
+    fireEvent.change(screen.getByLabelText('E-mail'), {
+      target: { value: 'a@b.com' },
+    });
+    fireEvent.change(screen.getByLabelText('Senha'), {
+      target: { value: 'Senha123!' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith('/minha-area'));
   });
 });

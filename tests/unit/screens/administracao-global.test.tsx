@@ -235,4 +235,56 @@ describe('Administração Global integrada', () => {
     expect(replace).toHaveBeenCalledWith('/minha-area');
     expect(screen.queryByText('Administrador Atual')).not.toBeInTheDocument();
   });
+
+  it('busca conta bloqueada com incluirBloqueadas e permite desbloquear pela tela de Contas', async () => {
+    buscarUsuarioPorEmail.mockResolvedValueOnce({
+      itens: [
+        {
+          usuarioId: 'usuario-bloq',
+          nome: 'Conta Bloqueada',
+          nomeUsuario: 'conta.bloq',
+          status: 'BLOQUEADA',
+        },
+      ],
+      pagina: 1,
+      tamanho: 1,
+      totalItens: 1,
+      totalPaginas: 1,
+    });
+
+    render(<TelaContasAdministracao />);
+
+    fireEvent.change(screen.getByLabelText('E-mail exato da conta'), {
+      target: { value: ' BLOQ@EXAMPLE.TEST ' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Buscar conta' }));
+
+    expect(await screen.findByText('Conta Bloqueada')).toBeVisible();
+    expect(screen.getByText('Bloqueada')).toBeVisible();
+    expect(buscarUsuarioPorEmail).toHaveBeenCalledWith(
+      'bloq@example.test',
+      'access-token',
+      { incluirBloqueadas: true },
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Desbloquear conta' }));
+    fireEvent.change(screen.getByLabelText('Justificativa do desbloqueio'), {
+      target: { value: 'Revisão concluída' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Confirmar desbloqueio' }),
+    );
+
+    await waitFor(() =>
+      expect(desbloquearUsuario).toHaveBeenCalledWith(
+        'usuario-bloq',
+        'Revisão concluída',
+        'access-token',
+      ),
+    );
+    expect(
+      await screen.findByText(/novo login será necessário/i),
+    ).toBeVisible();
+    expect(screen.getByText('Ativa')).toBeVisible();
+  });
 });

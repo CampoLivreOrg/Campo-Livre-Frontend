@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { ErroApi } from '@/services/api/problem-details';
 import { TelaPrefeiturasAdministracao } from '@/screens/administracao/prefeituras';
 
 const listarPrefeituras = vi.fn().mockResolvedValue({
@@ -105,5 +106,61 @@ describe('TelaPrefeiturasAdministracao', () => {
     expect(editarPrefeitura.mock.calls.at(-1)![1]).toEqual({
       telefoneContatoPublico: null,
     });
+  });
+
+  it('traduz EM_CONFIGURACAO e exibe erro PREFEITURA_JA_CADASTRADA limpando sucesso anterior', async () => {
+    listarPrefeituras.mockResolvedValueOnce({
+      itens: [
+        {
+          id: 'pref-cfg',
+          nomeOficial: 'Prefeitura Em Config',
+          status: 'EM_CONFIGURACAO',
+          municipio: {
+            id: 'mun-1',
+            nome: 'Franca',
+            uf: 'SP',
+            codigoIbge: '3516200',
+          },
+          responsavel: null,
+        },
+      ],
+      pagina: 1,
+      tamanho: 20,
+      totalItens: 1,
+      totalPaginas: 1,
+    });
+    criarPrefeitura.mockRejectedValueOnce(
+      new ErroApi({
+        type: 'about:blank',
+        title: 'Conflito',
+        status: 409,
+        codigo: 'PREFEITURA_JA_CADASTRADA',
+      }),
+    );
+
+    render(<TelaPrefeiturasAdministracao />);
+    expect(await screen.findByText(/Em configuração/)).toBeVisible();
+
+    fireEvent.change(screen.getByLabelText('E-mail do responsável inicial'), {
+      target: { value: 'GESTORA@EXAMPLE.TEST' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Buscar responsável' }));
+    expect(await screen.findByText('Gestora')).toBeVisible();
+    fireEvent.change(screen.getByLabelText('Nome oficial'), {
+      target: { value: 'Prefeitura Duplicada' },
+    });
+    fireEvent.change(screen.getByLabelText('E-mail público'), {
+      target: { value: 'duplicada@example.test' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Criar Prefeitura' }));
+
+    expect(
+      await screen.findByText(
+        'Já existe uma Prefeitura cadastrada para este município.',
+      ),
+    ).toBeVisible();
+    expect(
+      screen.queryByText('Prefeitura criada e convite inicial emitido.'),
+    ).not.toBeInTheDocument();
   });
 });

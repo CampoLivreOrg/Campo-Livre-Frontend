@@ -75,6 +75,10 @@ export function FormularioAlteracaoSenha({
           autoComplete="new-password"
           required
         />
+        <p className="mt-1 text-xs text-muted-foreground">
+          Use de 8 a 128 caracteres, com letra maiúscula, minúscula, número e
+          símbolo.
+        </p>
       </CampoFormulario>
       <CampoFormulario
         label="Confirmar nova senha"

@@ -129,7 +129,7 @@ export function TelaCadastrarCampo() {
       <EstadoRecurso
         kind="error"
         title="Responsabilidade institucional necessária"
-        description="Somente a pessoa responsável por uma Prefeitura ativa pode cadastrar Campos municipais."
+        description="Somente o responsável pela prefeitura pode alterar campos."
       />
     );
   }

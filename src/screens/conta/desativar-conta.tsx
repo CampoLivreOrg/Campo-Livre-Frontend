@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
+import { CHAVE_REDIRECIONAMENTO_DESATIVACAO } from '@/components/autenticacao/guarda-sessao';
 import { CabecalhoPagina } from '@/components/layout/cabecalho-pagina';
 import { Button } from '@/components/ui/button';
 import {
@@ -27,14 +28,29 @@ export function TelaDesativarConta() {
     if (!ciente || processando) return;
     setProcessando(true);
     setErro('');
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.setItem(CHAVE_REDIRECIONAMENTO_DESATIVACAO, '1');
+    }
     try {
       const resposta = await desativarConta();
+      if (typeof window !== 'undefined') {
+        window.sessionStorage.setItem(
+          'campolivre:conta-desativada',
+          JSON.stringify({
+            eliminacaoPrevistaEm: resposta.eliminacaoPrevistaEm,
+            prazoDias: resposta.prazoDias,
+          }),
+        );
+      }
       const query = new URLSearchParams({
         eliminacaoPrevistaEm: resposta.eliminacaoPrevistaEm,
         prazoDias: String(resposta.prazoDias),
       });
       router.replace(`/conta-desativada?${query.toString()}`);
     } catch {
+      if (typeof window !== 'undefined') {
+        window.sessionStorage.removeItem(CHAVE_REDIRECIONAMENTO_DESATIVACAO);
+      }
       setErro(
         'Não foi possível desativar a conta. Sua sessão permanece ativa e você pode tentar novamente.',
       );
@@ -95,6 +111,11 @@ export function TelaDesativarConta() {
         >
           Desativar minha conta
         </Button>
+        {!ciente ? (
+          <p className="mt-2 text-xs text-muted-foreground">
+            Marque a caixa de confirmação acima para habilitar a desativação.
+          </p>
+        ) : null}
       </section>
 
       <Dialog open={confirmando} onOpenChange={setConfirmando}>

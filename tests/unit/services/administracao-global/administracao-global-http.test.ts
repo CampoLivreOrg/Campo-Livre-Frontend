@@ -20,14 +20,23 @@ describe('AdministracaoGlobalHttp', () => {
     );
   });
 
-  it('busca conta elegível pelo e-mail exato codificado', async () => {
+  it('busca conta elegível pelo e-mail exato codificado e suporta incluirBloqueadas', async () => {
     const request = vi.fn().mockResolvedValue({ itens: [] });
     const api = new AdministracaoGlobalHttp({ request });
 
-    await api.buscarUsuarioPorEmail('pessoa+teste@example.test', 'token');
+    await api.buscarUsuarioPorEmail(' PESSOA+TESTE@EXAMPLE.TEST ', 'token');
 
     expect(request).toHaveBeenCalledWith(
       '/usuarios/busca-institucional?email=pessoa%2Bteste%40example.test',
+      { accessToken: 'token' },
+    );
+
+    await api.buscarUsuarioPorEmail('bloq@example.test', 'token', {
+      incluirBloqueadas: true,
+    });
+
+    expect(request).toHaveBeenLastCalledWith(
+      '/usuarios/busca-institucional?email=bloq%40example.test&incluirBloqueadas=true',
       { accessToken: 'token' },
     );
   });
