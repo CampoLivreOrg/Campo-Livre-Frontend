@@ -614,10 +614,14 @@ function TelaPerfilAtletaIntegrado({ nomeUsuario }: { nomeUsuario: string }) {
                         {item.time.nome} ({item.time.sigla})
                       </p>
                       <p className="mt-3 border-t border-border/70 pt-2 text-xs text-muted-foreground">
-                        {item.estatisticas.partidas} partidas ·{' '}
-                        {item.estatisticas.gols} gols ·{' '}
-                        {item.estatisticas.amarelos} CA ·{' '}
-                        {item.estatisticas.vermelhos} CV
+                        {item.estatisticas.partidas}{' '}
+                        {item.estatisticas.partidas === 1
+                          ? 'partida'
+                          : 'partidas'}{' '}
+                        · {item.estatisticas.gols}{' '}
+                        {item.estatisticas.gols === 1 ? 'gol' : 'gols'} ·
+                        Cartões amarelos: {item.estatisticas.amarelos} · Cartões
+                        vermelhos: {item.estatisticas.vermelhos}
                       </p>
                     </article>
                   ))}

@@ -43,8 +43,8 @@ export function LayoutAtleta({ children }: { children: ReactNode }) {
       tone="green"
       userName={session?.account.name ?? 'Atleta'}
       userRole="Conta pessoal"
-      onSignOut={() => {
-        signOut();
+      onSignOut={async () => {
+        await signOut();
         router.replace('/login');
       }}
     >
@@ -73,8 +73,8 @@ export function LayoutOrganizador({ children }: { children: ReactNode }) {
       tone="green"
       userName={session?.account.name ?? 'Organizador'}
       userRole="Organizador"
-      onSignOut={() => {
-        signOut();
+      onSignOut={async () => {
+        await signOut();
         router.replace('/login');
       }}
     >
@@ -113,8 +113,8 @@ export function LayoutPrefeitura({ children }: { children: ReactNode }) {
       tone="navy"
       userName={session?.account.name ?? 'Prefeitura de Franca'}
       userRole="Gestão pública municipal"
-      onSignOut={() => {
-        signOut();
+      onSignOut={async () => {
+        await signOut();
         router.replace('/login');
       }}
     >

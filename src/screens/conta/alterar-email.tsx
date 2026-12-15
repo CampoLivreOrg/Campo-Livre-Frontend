@@ -116,7 +116,7 @@ export function TelaAlterarEmail({
   modo?: ModoAplicacao;
 }) {
   const api = useAutenticacaoApi();
-  const { executarAutenticado } = useSessao();
+  const { session, executarAutenticado } = useSessao();
 
   return (
     <main className="mx-auto w-full max-w-xl px-4 py-8 sm:px-6 sm:py-10">
@@ -130,6 +130,14 @@ export function TelaAlterarEmail({
         O novo endereço só substituirá o atual depois da confirmação enviada a
         ele.
       </p>
+      {session?.minhaConta.email ? (
+        <p className="mt-3 text-sm text-muted-foreground">
+          E-mail atual:{' '}
+          <strong className="text-foreground">
+            {session.minhaConta.email}
+          </strong>
+        </p>
+      ) : null}
       <FormularioAlteracaoEmail
         modo={modo}
         onSubmit={(novoEmail) =>

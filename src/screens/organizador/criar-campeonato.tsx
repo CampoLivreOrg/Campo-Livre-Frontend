@@ -12,6 +12,7 @@ import { useCampeonatosApi } from '@/contexts/campeonatos-api';
 import { useMunicipiosApi } from '@/contexts/municipios-api';
 import { usePrefeiturasApi } from '@/contexts/prefeituras-api';
 import { useSessao } from '@/hooks/use-sessao';
+import { ErroApi } from '@/services/api/problem-details';
 import type { FormatoCampeonato } from '@/types/api/campeonatos';
 import type { Municipio } from '@/types/api/municipios';
 import type { PrefeituraDaConta } from '@/types/api/prefeituras';
@@ -21,6 +22,14 @@ function novaChaveIdempotencia() {
     globalThis.crypto?.randomUUID?.() ??
     `campeonato-${Date.now()}-${Math.random().toString(16).slice(2)}`
   );
+}
+
+function dataHojeIso(): string {
+  const agora = new Date();
+  const ano = agora.getFullYear();
+  const mes = String(agora.getMonth() + 1).padStart(2, '0');
+  const dia = String(agora.getDate()).padStart(2, '0');
+  return `${ano}-${mes}-${dia}`;
 }
 
 export function TelaCriarCampeonato() {
@@ -37,7 +46,11 @@ export function TelaCriarCampeonato() {
   const [carregandoContextos, setCarregandoContextos] = useState(true);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [erroNome, setErroNome] = useState<string | null>(null);
+  const [erroMunicipio, setErroMunicipio] = useState<string | null>(null);
+  const [erroDataInicio, setErroDataInicio] = useState<string | null>(null);
   const chaveTentativa = useRef(novaChaveIdempotencia());
+  const hojeIso = dataHojeIso();
 
   useEffect(() => {
     if (!session) return;
@@ -56,7 +69,15 @@ export function TelaCriarCampeonato() {
             (vinculo) => vinculo.prefeitura.status === 'ATIVA',
           ),
         );
-        setMunicipioId((atual) => atual || paginaMunicipios.itens[0]?.id || '');
+        const cidadeUsuario = session.account.city?.trim();
+        const municipioUsuario = cidadeUsuario
+          ? paginaMunicipios.itens.find(
+              (item) => `${item.nome}, ${item.uf}` === cidadeUsuario,
+            )
+          : undefined;
+        if (municipioUsuario) {
+          setMunicipioId((atual) => atual || municipioUsuario.id);
+        }
       })
       .catch(() => {
         if (ativo)
@@ -93,11 +114,44 @@ export function TelaCriarCampeonato() {
       ) : null}
 
       <form
+        noValidate
         className="mt-6 max-w-2xl space-y-5 border-t border-border pt-6"
         onSubmit={async (event) => {
           event.preventDefault();
-          if (!municipioId || enviando) return;
+          if (enviando) return;
           const dados = new FormData(event.currentTarget);
+          const nome = String(dados.get('nome') ?? '').trim();
+          const inicioPrevistoEm = String(
+            dados.get('inicioPrevistoEm') ?? '',
+          ).trim();
+
+          let invalido = false;
+          if (!nome) {
+            setErroNome('Informe o nome do campeonato.');
+            invalido = true;
+          } else {
+            setErroNome(null);
+          }
+          if (!municipioId) {
+            setErroMunicipio('Selecione um município.');
+            invalido = true;
+          } else {
+            setErroMunicipio(null);
+          }
+          if (!inicioPrevistoEm) {
+            setErroDataInicio('Informe a data prevista de início.');
+            invalido = true;
+          } else if (inicioPrevistoEm < dataHojeIso()) {
+            setErroDataInicio(
+              'A data prevista de início não pode estar no passado.',
+            );
+            invalido = true;
+          } else {
+            setErroDataInicio(null);
+          }
+
+          if (invalido) return;
+
           setErro(null);
           setEnviando(true);
           try {
@@ -105,29 +159,56 @@ export function TelaCriarCampeonato() {
               campeonatosApi.criarCampeonato(
                 accessToken,
                 {
-                  nome: String(dados.get('nome') ?? '').trim(),
+                  nome,
                   municipioId,
                   contexto: prefeituraSelecionada ? 'PREFEITURA' : 'PESSOAL',
                   prefeituraId: prefeituraSelecionada?.prefeitura.id ?? null,
                   formato,
-                  inicioPrevistoEm: String(dados.get('inicioPrevistoEm') ?? ''),
+                  inicioPrevistoEm,
                 },
                 chaveTentativa.current,
               ),
             );
             chaveTentativa.current = novaChaveIdempotencia();
             router.push(`/organizador/campeonato/${resultado.id}`);
-          } catch {
-            setErro(
-              'Não foi possível criar o campeonato. Revise os dados e tente novamente.',
-            );
+          } catch (erroCapturado: unknown) {
+            if (
+              erroCapturado instanceof ErroApi &&
+              erroCapturado.problem.detail
+            ) {
+              setErro(erroCapturado.problem.detail);
+            } else {
+              setErro(
+                'Não foi possível criar o campeonato. Revise os dados e tente novamente.',
+              );
+            }
           } finally {
             setEnviando(false);
           }
         }}
       >
         <CampoFormulario label="Nome do campeonato" htmlFor="nome-campeonato">
-          <Input id="nome-campeonato" name="nome" required minLength={1} />
+          <Input
+            id="nome-campeonato"
+            name="nome"
+            required
+            minLength={1}
+            aria-invalid={erroNome ? 'true' : undefined}
+            className={
+              erroNome
+                ? 'border-destructive focus-visible:ring-destructive'
+                : undefined
+            }
+            onChange={() => setErroNome(null)}
+          />
+          {erroNome ? (
+            <p
+              role="alert"
+              className="mt-1 text-xs font-medium text-destructive"
+            >
+              {erroNome}
+            </p>
+          ) : null}
         </CampoFormulario>
 
         <CampoFormulario
@@ -144,8 +225,10 @@ export function TelaCriarCampeonato() {
               const prefeitura = prefeituras.find(
                 (item) => item.prefeitura.id === valor,
               );
-              if (prefeitura)
+              if (prefeitura) {
                 setMunicipioId(prefeitura.prefeitura.municipio.id);
+                setErroMunicipio(null);
+              }
             }}
             disabled={carregandoContextos}
           >
@@ -163,19 +246,33 @@ export function TelaCriarCampeonato() {
         <CampoFormulario label="Município" htmlFor="municipio-campeonato">
           <select
             id="municipio-campeonato"
-            className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+            aria-invalid={erroMunicipio ? 'true' : undefined}
+            className={`h-10 w-full rounded-md border bg-background px-3 text-sm ${
+              erroMunicipio ? 'border-destructive' : 'border-input'
+            }`}
             value={municipioId}
-            onChange={(event) => setMunicipioId(event.target.value)}
+            onChange={(event) => {
+              setMunicipioId(event.target.value);
+              setErroMunicipio(null);
+            }}
             disabled={carregandoContextos || Boolean(prefeituraSelecionada)}
             required
           >
-            <option value="">Selecione</option>
+            <option value="">Selecione um município</option>
             {municipios.map((municipio) => (
               <option key={municipio.id} value={municipio.id}>
                 {municipio.nome} — {municipio.uf}
               </option>
             ))}
           </select>
+          {erroMunicipio ? (
+            <p
+              role="alert"
+              className="mt-1 text-xs font-medium text-destructive"
+            >
+              {erroMunicipio}
+            </p>
+          ) : null}
         </CampoFormulario>
 
         <CampoFormulario
@@ -204,8 +301,24 @@ export function TelaCriarCampeonato() {
             id="inicio-previsto"
             name="inicioPrevistoEm"
             type="date"
+            min={hojeIso}
             required
+            aria-invalid={erroDataInicio ? 'true' : undefined}
+            className={
+              erroDataInicio
+                ? 'border-destructive focus-visible:ring-destructive'
+                : undefined
+            }
+            onChange={() => setErroDataInicio(null)}
           />
+          {erroDataInicio ? (
+            <p
+              role="alert"
+              className="mt-1 text-xs font-medium text-destructive"
+            >
+              {erroDataInicio}
+            </p>
+          ) : null}
         </CampoFormulario>
 
         {erro ? (
@@ -217,7 +330,7 @@ export function TelaCriarCampeonato() {
         <Button
           type="submit"
           variant="campo"
-          disabled={carregandoContextos || !municipioId || enviando}
+          disabled={carregandoContextos || enviando}
         >
           {enviando ? 'Criando campeonato...' : 'Criar campeonato'}
         </Button>

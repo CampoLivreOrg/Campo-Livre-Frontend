@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -70,5 +71,46 @@ describe('TelaRedefinirSenha', () => {
       await screen.findByText('As senhas informadas não coincidem.'),
     ).toBeVisible();
     expect(redefinirSenha).not.toHaveBeenCalled();
+  });
+
+  it('preserva token válido sob StrictMode (BUG-A05) e exibe link de novo pedido quando inválido', async () => {
+    window.history.replaceState(
+      {},
+      '',
+      '/redefinir-senha?token=token-strict-mode',
+    );
+    const redefinirSenha = vi.fn().mockResolvedValue({
+      senhaAlterada: true,
+      sessoesRevogadas: true,
+      novoLoginNecessario: true,
+    });
+
+    const { unmount } = render(
+      <StrictMode>
+        <ProvedorAutenticacaoApi
+          api={{ redefinirSenha } as unknown as AutenticacaoApi}
+        >
+          <TelaRedefinirSenha />
+        </ProvedorAutenticacaoApi>
+      </StrictMode>,
+    );
+
+    expect(screen.getByLabelText('Nova senha')).toBeVisible();
+    expect(
+      screen.getByText(/8 a 128 caracteres, com letra maiúscula/i),
+    ).toBeVisible();
+    expect(
+      screen.queryByText('O link de recuperação é inválido.'),
+    ).not.toBeInTheDocument();
+    unmount();
+
+    window.history.replaceState({}, '', '/redefinir-senha');
+    renderizar({ redefinirSenha } as unknown as AutenticacaoApi);
+    expect(
+      await screen.findByText('O link de recuperação é inválido.'),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: 'Solicitar novo link' }),
+    ).toHaveAttribute('href', '/recuperar-senha');
   });
 });

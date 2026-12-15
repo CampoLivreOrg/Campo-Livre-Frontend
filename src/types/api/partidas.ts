@@ -242,8 +242,18 @@ export type ItemAgendaPartida = {
   campeonato: { id: string; nome: string };
   faseId: string;
   rodada: number;
-  mandante: { timeId: string; nome: string; sigla: string };
-  visitante: { timeId: string; nome: string; sigla: string };
+  mandante: {
+    timeId: string;
+    timeCampeonatoId?: string;
+    nome: string;
+    sigla: string;
+  };
+  visitante: {
+    timeId: string;
+    timeCampeonatoId?: string;
+    nome: string;
+    sigla: string;
+  };
   inicioEm: string | null;
   campo: { id: string; nome: string } | null;
   estado: EstadoPartida;
@@ -283,12 +293,14 @@ export type DetalhePublicoPartida = {
   confrontoId: string | null;
   mandante: {
     timeId: string;
+    timeCampeonatoId?: string;
     nome: string;
     sigla: string;
     escudoUrl: string | null;
   };
   visitante: {
     timeId: string;
+    timeCampeonatoId?: string;
     nome: string;
     sigla: string;
     escudoUrl: string | null;

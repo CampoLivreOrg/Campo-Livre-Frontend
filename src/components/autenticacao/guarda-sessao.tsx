@@ -5,6 +5,9 @@ import { useEffect, type ReactNode } from 'react';
 
 import { useSessao } from '@/hooks/use-sessao';
 
+export const CHAVE_REDIRECIONAMENTO_DESATIVACAO =
+  'campolivre:redirecionando-desativacao';
+
 export function GuardaSessao({
   children,
   autorizado = true,
@@ -27,6 +30,27 @@ export function GuardaSessao({
     )
       return;
     if (!session) {
+      if (typeof window !== 'undefined') {
+        const redirecionandoDesativacao =
+          window.sessionStorage.getItem(CHAVE_REDIRECIONAMENTO_DESATIVACAO) ===
+          '1';
+        if (
+          redirecionandoDesativacao &&
+          window.location.pathname === '/minha-conta/desativar'
+        ) {
+          return;
+        }
+        const destino = `${window.location.pathname}${window.location.search}`;
+        if (
+          destino &&
+          destino !== '/' &&
+          destino !== '/login' &&
+          !destino.startsWith('/login?')
+        ) {
+          router.replace(`/login?returnTo=${encodeURIComponent(destino)}`);
+          return;
+        }
+      }
       router.replace('/login');
       return;
     }

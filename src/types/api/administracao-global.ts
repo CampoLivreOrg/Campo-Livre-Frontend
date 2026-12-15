@@ -22,6 +22,11 @@ export type UsuarioInstitucional = {
   usuarioId: string;
   nome: string;
   nomeUsuario: string;
+  status?: 'ATIVA' | 'BLOQUEADA' | string;
+};
+
+export type OpcoesBuscaUsuarioInstitucional = {
+  incluirBloqueadas?: boolean;
 };
 
 export type FiltrosAdministradores = {

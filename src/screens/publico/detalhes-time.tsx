@@ -134,8 +134,12 @@ export function TelaDetalhesTime() {
                     <p className="text-muted-foreground">
                       {atleta.funcao === 'CAPITAO' ? 'Capitão' : 'Atleta'} ·
                       desde {anoEntrada(atleta.entrouEm)} ·{' '}
-                      {atleta.estatisticas.partidas} partidas ·{' '}
-                      {atleta.estatisticas.gols} gols
+                      {atleta.estatisticas.partidas}{' '}
+                      {atleta.estatisticas.partidas === 1
+                        ? 'partida'
+                        : 'partidas'}{' '}
+                      · {atleta.estatisticas.gols}{' '}
+                      {atleta.estatisticas.gols === 1 ? 'gol' : 'gols'}
                     </p>
                   </div>
                 </article>
@@ -199,12 +203,17 @@ export function TelaDetalhesTime() {
             </div>
             <div>
               <dt className="text-muted-foreground">Status</dt>
-              <dd className="font-semibold">{detalhe.status}</dd>
+              <dd className="font-semibold">
+                {detalhe.status === 'ATIVO' ? 'Ativo' : 'Desativado'}
+              </dd>
             </div>
           </dl>
           <p className="mt-4 text-sm text-muted-foreground">
-            {detalhe.estatisticasGerais.partidas} partidas registradas na
-            projeção pública.
+            {detalhe.estatisticasGerais.partidas}{' '}
+            {detalhe.estatisticasGerais.partidas === 1
+              ? 'partida registrada'
+              : 'partidas registradas'}{' '}
+            na projeção pública.
           </p>
         </section>
       </div>

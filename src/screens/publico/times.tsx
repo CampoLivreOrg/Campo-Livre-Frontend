@@ -90,10 +90,18 @@ export function TelaTimes() {
           />
         </label>
         <p className="text-sm text-muted-foreground">
-          <strong className="text-foreground">
-            {resultado?.totalItens ?? 0}
-          </strong>{' '}
-          times ativos
+          {carregando ? (
+            'Atualizando catálogo...'
+          ) : (
+            <>
+              <strong className="text-foreground">
+                {resultado?.totalItens ?? 0}
+              </strong>{' '}
+              {(resultado?.totalItens ?? 0) === 1
+                ? 'time ativo'
+                : 'times ativos'}
+            </>
+          )}
         </p>
       </div>
 

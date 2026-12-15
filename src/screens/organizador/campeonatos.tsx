@@ -85,7 +85,7 @@ export function TelaCampeonatosOrganizador() {
                   {campeonato.vinculo.funcao === 'RESPONSAVEL'
                     ? 'Responsável'
                     : 'Organizador'}{' '}
-                  · {campeonato.prefeitura?.nome ?? 'Contexto pessoal'} ·{' '}
+                  · {campeonato.prefeitura?.nome ?? 'Organização pessoal'} ·{' '}
                   {rotuloEstado[campeonato.status]}
                 </p>
               </div>

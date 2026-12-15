@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 
 import { DestaquePagina } from '@/components/layout/destaque-pagina';
 import { EstadoRecurso } from '@/components/layout/estado-recurso';
+import { IndicadorEtapasCampeonato } from '@/components/ui/animacoes-futebol';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useCampeonatosApi } from '@/contexts/campeonatos-api';
@@ -102,7 +103,7 @@ export function TelaDetalhesCampeonato() {
       setHistorico(null);
       setResultados({});
 
-      const [detalhe, agenda, estrutura] = await Promise.all([
+      const [detalhe, primeiraPaginaAgenda, estrutura] = await Promise.all([
         campeonatosApi.consultarCampeonato(id),
         partidasApi.listarAgenda(
           { campeonatoId: id, pagina: 1, tamanho: 20 },
@@ -110,6 +111,19 @@ export function TelaDetalhesCampeonato() {
         ),
         campeonatosApi.consultarFases(id),
       ]);
+      const itensAgenda = [...primeiraPaginaAgenda.itens];
+      for (
+        let pagina = 2;
+        pagina <= primeiraPaginaAgenda.totalPaginas;
+        pagina += 1
+      ) {
+        const proxima = await partidasApi.listarAgenda(
+          { campeonatoId: id, pagina, tamanho: 20 },
+          { signal: controller.signal },
+        );
+        itensAgenda.push(...proxima.itens);
+      }
+      const agenda = { ...primeiraPaginaAgenda, itens: itensAgenda };
       const fasePrincipal = estrutura.fases[0];
       const grupoInicial =
         fasePrincipal?.tipo === 'GRUPOS'
@@ -256,6 +270,13 @@ export function TelaDetalhesCampeonato() {
           </span>
         }
       />
+
+      {campeonato.status !== 'CANCELADO' ? (
+        <IndicadorEtapasCampeonato
+          etapaAtual={campeonato.status}
+          className="mb-8"
+        />
+      ) : null}
 
       <section aria-labelledby="classificacao-campeonato">
         <div className="flex flex-wrap items-end justify-between gap-4 border-b-2 border-green-dark pb-3">

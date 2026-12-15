@@ -28,13 +28,17 @@ function mensagemRedefinicao(error: unknown): string {
 
 export function TelaRedefinirSenha() {
   const api = useAutenticacaoApi();
+  const leuTokenRef = useRef(false);
   const tokenRef = useRef('');
   const [tokenValido, setTokenValido] = useState<boolean | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [concluido, setConcluido] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [erroConfirmacao, setErroConfirmacao] = useState<string | null>(null);
 
   useEffect(() => {
+    if (leuTokenRef.current) return;
+    leuTokenRef.current = true;
     const params = new URLSearchParams(window.location.search);
     tokenRef.current = params.get('token')?.trim() ?? '';
     window.history.replaceState({}, '', window.location.pathname);
@@ -80,9 +84,14 @@ export function TelaRedefinirSenha() {
       </p>
 
       {tokenValido === false ? (
-        <p role="alert" className="mt-6 text-sm text-destructive">
-          O link de recuperação é inválido.
-        </p>
+        <div className="mt-6 space-y-4">
+          <p role="alert" className="text-sm text-destructive">
+            O link de recuperação é inválido.
+          </p>
+          <Button variant="campoOutline" asChild className="w-full">
+            <Link href="/recuperar-senha">Solicitar novo link</Link>
+          </Button>
+        </div>
       ) : (
         <form
           className="mt-8 space-y-5"
@@ -92,7 +101,9 @@ export function TelaRedefinirSenha() {
             const form = new FormData(event.currentTarget);
             const novaSenha = String(form.get('novaSenha') ?? '');
             const confirmacao = String(form.get('confirmacao') ?? '');
+            setErroConfirmacao(null);
             if (novaSenha !== confirmacao) {
+              setErroConfirmacao('As senhas informadas não coincidem.');
               setErro('As senhas informadas não coincidem.');
               return;
             }
@@ -116,8 +127,17 @@ export function TelaRedefinirSenha() {
               name="novaSenha"
               type="password"
               autoComplete="new-password"
+              placeholder="Digite sua nova senha"
+              aria-invalid={Boolean(erro && !erroConfirmacao)}
+              className={
+                erro && !erroConfirmacao ? 'border-destructive' : undefined
+              }
               required
             />
+            <p className="mt-1.5 text-xs text-muted-foreground">
+              Use de 8 a 128 caracteres, com letra maiúscula, minúscula, número
+              e símbolo.
+            </p>
           </CampoFormulario>
           <CampoFormulario
             label="Confirmar nova senha"
@@ -128,13 +148,24 @@ export function TelaRedefinirSenha() {
               name="confirmacao"
               type="password"
               autoComplete="new-password"
+              placeholder="Repita a nova senha"
+              aria-invalid={Boolean(erroConfirmacao)}
+              className={erroConfirmacao ? 'border-destructive' : undefined}
               required
             />
           </CampoFormulario>
           {erro ? (
-            <p role="alert" className="text-sm text-destructive">
-              {erro}
-            </p>
+            <div className="space-y-3">
+              <p role="alert" className="text-sm text-destructive">
+                {erro}
+              </p>
+              <Link
+                href="/recuperar-senha"
+                className="inline-flex text-sm font-semibold text-green-dark underline-offset-4 hover:underline"
+              >
+                Solicitar novo link
+              </Link>
+            </div>
           ) : null}
           <Button
             type="submit"

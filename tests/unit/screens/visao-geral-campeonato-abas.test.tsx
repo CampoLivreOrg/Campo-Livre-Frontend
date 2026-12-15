@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ErroApi } from '@/services/api/problem-details';
 import { TelaVisaoGeralCampeonato } from '@/screens/organizador/visao-geral-campeonato';
 
 const api = vi.hoisted(() => ({
@@ -365,14 +366,21 @@ describe('workspace administrativo recuperável', () => {
         expect.objectContaining({ nome: 'Copa Atualizada' }),
       ),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Validar campeonato' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Validar configuração' }),
+    );
     await waitFor(() =>
       expect(api.validarConfiguracao).toHaveBeenCalledWith('1', 'token'),
     );
-    fireEvent.click(screen.getByText('Outras ações do campeonato'));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Cancelar campeonato' }),
+    );
     fireEvent.change(screen.getByLabelText('Motivo do cancelamento'), {
       target: { value: 'Impossibilidade de continuidade' },
     });
+    fireEvent.click(
+      screen.getByLabelText(/confirmo o cancelamento definitivo/i),
+    );
     fireEvent.click(
       screen.getByRole('button', { name: 'Confirmar cancelamento' }),
     );
@@ -383,6 +391,67 @@ describe('workspace administrativo recuperável', () => {
         'Impossibilidade de continuidade',
       ),
     );
+  });
+
+  it('traduz pendências técnicas, desabilita edição para colaborador e mostra badge de Prefeitura', async () => {
+    api.consultarAdministracao.mockResolvedValueOnce({
+      ...(await api.consultarAdministracao()),
+      contexto: 'PREFEITURA',
+      configuracao: {
+        limiteTimes: 16,
+        limiteAtletasPorTime: 20,
+        quantidadeTurnos: 1,
+        versao: 3,
+        valida: false,
+        pendencias: ['CONFIGURACAO_NAO_VALIDADA'],
+      },
+      autoridade: {
+        funcao: 'ORGANIZADOR',
+        permissoes: ['GERENCIAR_CONVITES'],
+      },
+      operacoesPermitidas: ['CONVIDAR_TIME'],
+    });
+    render(<TelaVisaoGeralCampeonato campeonatoId="1" secaoAtiva="geral" />);
+
+    expect(
+      await screen.findByText('Autorizado · Isento (Prefeitura)'),
+    ).toBeVisible();
+    expect(
+      screen.getByText(
+        'Somente o organizador responsável pode editar os dados gerais.',
+      ),
+    ).toBeVisible();
+    expect(screen.getByLabelText('Nome do campeonato')).toBeDisabled();
+    expect(screen.getByLabelText('Início previsto')).toBeDisabled();
+    expect(screen.queryByText('CONFIGURACAO_NAO_VALIDADA')).toBeNull();
+    expect(screen.getByText(/Configuração ainda não validada/i)).toBeVisible();
+  });
+
+  it('mostra causa clara ao falhar encerramento por partidas pendentes', async () => {
+    api.consultarAdministracao.mockResolvedValueOnce({
+      ...(await api.consultarAdministracao()),
+      status: 'EM_ANDAMENTO',
+      operacoesPermitidas: ['ATUALIZAR'],
+    });
+    api.encerrarCampeonato.mockRejectedValueOnce(
+      new ErroApi({
+        type: 'about:blank',
+        title: 'ESTADO_INCOMPATIVEL',
+        status: 409,
+        codigo: 'ESTADO_INCOMPATIVEL',
+      }),
+    );
+    render(<TelaVisaoGeralCampeonato campeonatoId="1" secaoAtiva="geral" />);
+
+    fireEvent.click(
+      await screen.findByLabelText(/confirmo o encerramento definitivo/i),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Encerrar campeonato' }),
+    );
+    expect(
+      await screen.findByText(/partidas ou confrontos pendentes/i),
+    ).toBeVisible();
   });
 
   it('oculta ações ausentes das operações e permissões publicadas', async () => {
@@ -409,9 +478,11 @@ describe('workspace administrativo recuperável', () => {
       screen.queryByRole('button', { name: 'Salvar alterações' }),
     ).toBeNull();
     expect(
-      screen.queryByRole('button', { name: 'Validar campeonato' }),
+      screen.queryByRole('button', { name: 'Validar configuração' }),
     ).toBeNull();
-    expect(screen.queryByText('Outras ações do campeonato')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Cancelar campeonato' }),
+    ).toBeNull();
   });
 
   it('exige simultaneamente a operação e a permissão correspondente nas ações gerais', async () => {
@@ -432,52 +503,78 @@ describe('workspace administrativo recuperável', () => {
       screen.queryByRole('button', { name: 'Salvar alterações' }),
     ).toBeNull();
     expect(
-      screen.queryByRole('button', { name: 'Validar campeonato' }),
+      screen.queryByRole('button', { name: 'Validar configuração' }),
     ).toBeNull();
     expect(
       screen.queryByRole('button', { name: 'Finalizar inscrições' }),
     ).toBeNull();
-    expect(screen.queryByText('Outras ações do campeonato')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Cancelar campeonato' }),
+    ).toBeNull();
   });
 
-  it.each([
-    [
-      'validarConfiguracao',
-      'Validar campeonato',
-      'Não foi possível validar a configuração.',
-    ],
-    [
-      'finalizarInscricoes',
-      'Finalizar inscrições',
-      'Não foi possível finalizar as inscrições.',
-    ],
-  ] as const)(
-    'exibe feedback quando %s falha',
-    async (metodo, botao, mensagem) => {
-      api.consultarAdministracao.mockResolvedValueOnce({
-        ...(await api.consultarAdministracao()),
-        autoridade: {
-          funcao: 'RESPONSAVEL',
-          permissoes: ['EDITAR_DADOS'],
-        },
-        operacoesPermitidas: ['VALIDAR_CONFIGURACAO', 'FINALIZAR_INSCRICOES'],
-      });
-      api[metodo].mockRejectedValueOnce(new Error('indisponível'));
-      render(<TelaVisaoGeralCampeonato campeonatoId="1" secaoAtiva="geral" />);
+  it('exibe feedback quando validarConfiguracao falha', async () => {
+    api.consultarAdministracao.mockResolvedValueOnce({
+      ...(await api.consultarAdministracao()),
+      autoridade: {
+        funcao: 'RESPONSAVEL',
+        permissoes: ['EDITAR_DADOS'],
+      },
+      operacoesPermitidas: ['VALIDAR_CONFIGURACAO', 'FINALIZAR_INSCRICOES'],
+    });
+    api.validarConfiguracao.mockRejectedValueOnce(new Error('indisponível'));
+    render(<TelaVisaoGeralCampeonato campeonatoId="1" secaoAtiva="geral" />);
 
-      fireEvent.click(await screen.findByRole('button', { name: botao }));
-      expect(await screen.findByText(mensagem)).toBeVisible();
-    },
-  );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Validar configuração' }),
+    );
+    expect(
+      await screen.findByText('Não foi possível validar a configuração.'),
+    ).toBeVisible();
+  });
+
+  it('exige confirmação antes de finalizar inscrições e exibe feedback em falha', async () => {
+    api.consultarAdministracao.mockResolvedValueOnce({
+      ...(await api.consultarAdministracao()),
+      autoridade: {
+        funcao: 'RESPONSAVEL',
+        permissoes: ['EDITAR_DADOS'],
+      },
+      operacoesPermitidas: ['FINALIZAR_INSCRICOES'],
+    });
+    api.finalizarInscricoes.mockRejectedValueOnce(new Error('indisponível'));
+    render(<TelaVisaoGeralCampeonato campeonatoId="1" secaoAtiva="geral" />);
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Finalizar inscrições' }),
+    );
+    expect(api.finalizarInscricoes).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole('alertdialog', {
+        name: 'Confirmar finalização de inscrições',
+      }),
+    ).toBeVisible();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Confirmar finalização' }),
+    );
+    expect(
+      await screen.findByText('Não foi possível finalizar as inscrições.'),
+    ).toBeVisible();
+  });
 
   it('exibe feedback quando o cancelamento do Campeonato falha', async () => {
     api.cancelarCampeonato.mockRejectedValueOnce(new Error('indisponível'));
     render(<TelaVisaoGeralCampeonato campeonatoId="1" secaoAtiva="geral" />);
 
-    fireEvent.click(await screen.findByText('Outras ações do campeonato'));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Cancelar campeonato' }),
+    );
     fireEvent.change(screen.getByLabelText('Motivo do cancelamento'), {
       target: { value: 'Motivo válido' },
     });
+    fireEvent.click(
+      screen.getByLabelText(/confirmo o cancelamento definitivo/i),
+    );
     fireEvent.click(
       screen.getByRole('button', { name: 'Confirmar cancelamento' }),
     );
@@ -538,6 +635,10 @@ describe('workspace administrativo recuperável', () => {
     render(<TelaVisaoGeralCampeonato campeonatoId="1" secaoAtiva="equipe" />);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Remover' }));
+    fireEvent.change(screen.getByLabelText('Motivo da remoção'), {
+      target: { value: 'Troca de função na comissão' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar remoção' }));
 
     expect(
       await screen.findByText('Não foi possível remover o organizador.'),

@@ -152,9 +152,11 @@ describe('administração de partidas pela API', () => {
     );
     await waitFor(() =>
       expect(
-        screen.getByRole('button', { name: 'Agendar partida partida-uuid' }),
+        screen.getByRole('button', { name: 'Agendar — Time A × Time B' }),
       ).toBeVisible(),
     );
+    expect(screen.queryByText(/PENDENTE_AGENDAMENTO/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Aguardando agendamento/)).toBeVisible();
   });
 
   it('salva o agendamento autenticado com a versão administrativa e atualiza a agenda', async () => {
@@ -163,7 +165,7 @@ describe('administração de partidas pela API', () => {
 
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Agendar partida partida-uuid',
+        name: 'Agendar — Time A × Time B',
       }),
     );
     fireEvent.change(screen.getByLabelText('Data'), {
@@ -217,7 +219,7 @@ describe('administração de partidas pela API', () => {
 
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Agendar partida partida-uuid',
+        name: 'Agendar — Time A × Time B',
       }),
     );
     fireEvent.change(screen.getByLabelText('Data'), {
@@ -286,7 +288,7 @@ describe('administração de partidas pela API', () => {
 
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Agendar partida partida-uuid',
+        name: 'Agendar — Time A × Time B',
       }),
     );
     fireEvent.change(screen.getByLabelText('Data'), {
@@ -338,7 +340,7 @@ describe('administração de partidas pela API', () => {
 
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Reagendar partida partida-uuid',
+        name: 'Reagendar — Time A × Time B',
       }),
     );
     const confirmar = screen.getByRole('button', {
@@ -379,7 +381,7 @@ describe('administração de partidas pela API', () => {
     render(<TelaGerenciarPartidas campeonatoId="campeonato-uuid" />);
 
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Adiar partida partida-uuid' }),
+      await screen.findByRole('button', { name: 'Adiar — Time A × Time B' }),
     );
     const selectCategoria = screen.getByLabelText('Categoria pública');
     expect(selectCategoria).toHaveValue('FORCA_MAIOR');
@@ -417,7 +419,7 @@ describe('administração de partidas pela API', () => {
 
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Cancelar partida partida-uuid',
+        name: 'Cancelar — Time A × Time B',
       }),
     );
     fireEvent.change(screen.getByLabelText('Motivo da operação'), {
@@ -586,7 +588,7 @@ describe('administração de partidas pela API', () => {
     );
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Agendar partida partida-uuid',
+        name: 'Agendar — Time A × Time B',
       }),
     );
     expect(screen.getByLabelText('Data')).toBeVisible();
@@ -658,7 +660,7 @@ describe('administração de partidas pela API', () => {
     );
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Agendar partida partida-uuid',
+        name: 'Agendar — Time A × Time B',
       }),
     );
     fireEvent.change(screen.getByLabelText('Data'), {
@@ -692,5 +694,60 @@ describe('administração de partidas pela API', () => {
     );
     expect(api.listarAgenda).toHaveBeenCalledTimes(2);
     expect(screen.queryByText('Agendamento salvo.')).not.toBeInTheDocument();
+  });
+
+  it('exige e envia motivo ao reagendar uma partida ADIADA', async () => {
+    api.listarAgenda.mockResolvedValue({
+      itens: [{ ...item, estado: 'ADIADA' }],
+      pagina: 1,
+      tamanho: 100,
+      totalItens: 1,
+      totalPaginas: 1,
+    });
+    api.consultarAdministracao.mockResolvedValue({
+      ...detalhe,
+      estado: 'ADIADA',
+      operacoesPermitidas: ['AGENDAR'],
+    });
+    api.salvarAgendamento.mockResolvedValue({});
+    render(<TelaGerenciarPartidas campeonatoId="campeonato-uuid" />);
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Agendar — Time A × Time B' }),
+    );
+    fireEvent.change(screen.getByLabelText('Data'), {
+      target: { value: '2026-12-28' },
+    });
+    fireEvent.change(screen.getByLabelText('Horário'), {
+      target: { value: '19:00' },
+    });
+    fireEvent.change(screen.getByLabelText('Campo'), {
+      target: { value: 'campo-uuid' },
+    });
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: /Campo e horário confirmados/ }),
+    );
+
+    const confirmar = screen.getByRole('button', {
+      name: 'Confirmar agendamento',
+    });
+    expect(confirmar).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText('Motivo da operação'), {
+      target: { value: 'Nova data após chuva' },
+    });
+    expect(confirmar).toBeEnabled();
+    fireEvent.click(confirmar);
+
+    await waitFor(() =>
+      expect(api.salvarAgendamento).toHaveBeenCalledWith(
+        'partida-uuid',
+        'token-administrativo',
+        expect.objectContaining({
+          motivo: 'Nova data após chuva',
+          versaoEsperada: 7,
+        }),
+      ),
+    );
   });
 });

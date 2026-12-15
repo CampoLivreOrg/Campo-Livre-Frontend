@@ -219,4 +219,238 @@
   .menu-scroll::-webkit-scrollbar-thumb:hover {
     background: var(--accent);
   }
+
+  /* Motion system — Campo Editorial + Estádio Municipal */
+  .cl-anim-entrada {
+    animation: cl-entrada-campo 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .cl-anim-stagger > * {
+    animation: cl-entrada-campo 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .cl-anim-stagger > *:nth-child(2) {
+    animation-delay: 55ms;
+  }
+
+  .cl-anim-stagger > *:nth-child(3) {
+    animation-delay: 110ms;
+  }
+
+  .cl-anim-stagger > *:nth-child(4) {
+    animation-delay: 165ms;
+  }
+
+  .cl-anim-stagger > *:nth-child(5) {
+    animation-delay: 220ms;
+  }
+
+  .cl-anim-stagger > *:nth-child(n + 6) {
+    animation-delay: 275ms;
+  }
+
+  .cl-anim-linha-giz {
+    transform-origin: left center;
+    animation: cl-linha-giz 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .cl-hover-campo {
+    transition:
+      border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .cl-hover-campo:hover {
+    border-color: var(--green-mid);
+    transform: translateY(-1px);
+  }
+
+  .cl-placar-pop {
+    display: inline-block;
+    animation: cl-placar-gol 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .cl-cartao-badge {
+    animation: cl-cartao-pulso 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .cl-faixa-gramado {
+    background-color: var(--green-dark);
+    background-image: repeating-linear-gradient(
+      90deg,
+      rgb(33 100 71 / 38%) 0,
+      rgb(33 100 71 / 38%) 28px,
+      rgb(23 63 47 / 0%) 28px,
+      rgb(23 63 47 / 0%) 56px
+    );
+    background-size: 200% 100%;
+    animation: cl-faixa-gramado 16s linear infinite;
+  }
+
+  .cl-bola-quicando {
+    animation: cl-bola-quicando 1.15s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+
+  .cl-bola-girando {
+    transform-origin: center;
+    animation: cl-bola-girando 2.4s linear infinite;
+  }
+
+  .cl-circulo-central {
+    stroke-dasharray: 126;
+    animation: cl-circulo-central 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+
+  .cl-ponto-ativo {
+    animation: cl-ponto-ativo 1.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+}
+
+@keyframes cl-entrada-campo {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cl-linha-giz {
+  from {
+    opacity: 0.4;
+    transform: scaleX(0);
+  }
+
+  to {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+@keyframes cl-bola-quicando {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+
+  45%,
+  55% {
+    transform: translateY(-6px) scale(1.03);
+  }
+
+  90% {
+    transform: translateY(1px) scaleX(1.06) scaleY(0.95);
+  }
+}
+
+@keyframes cl-bola-girando {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes cl-circulo-central {
+  0% {
+    opacity: 0.35;
+    stroke-dashoffset: 126;
+  }
+
+  50% {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+
+  100% {
+    opacity: 0.35;
+    stroke-dashoffset: -126;
+  }
+}
+
+@keyframes cl-placar-gol {
+  0% {
+    opacity: 0.5;
+    transform: translateY(-4px) scale(0.9);
+  }
+
+  55% {
+    opacity: 1;
+    transform: translateY(0) scale(1.08);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes cl-cartao-pulso {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) rotate(-4deg) scale(0.96);
+  }
+
+  65% {
+    opacity: 1;
+    transform: translateY(-1px) rotate(1deg) scale(1.01);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+}
+
+@keyframes cl-faixa-gramado {
+  0% {
+    background-position: 0% 50%;
+  }
+
+  100% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes cl-ponto-ativo {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 0.45;
+    transform: scale(1.35);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cl-anim-entrada,
+  .cl-anim-stagger > *,
+  .cl-anim-linha-giz,
+  .cl-placar-pop,
+  .cl-cartao-badge,
+  .cl-faixa-gramado,
+  .cl-bola-quicando,
+  .cl-bola-girando,
+  .cl-circulo-central,
+  .cl-ponto-ativo {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .cl-hover-campo {
+    transition: none !important;
+  }
+
+  .cl-hover-campo:hover {
+    transform: none !important;
+  }
 }

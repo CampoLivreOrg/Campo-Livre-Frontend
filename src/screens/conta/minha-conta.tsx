@@ -1,12 +1,31 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 
 import { AcoesSegurancaConta } from '@/components/autenticacao/acoes-seguranca-conta';
+import { BotaoSair } from '@/components/autenticacao/botao-sair';
 import { GuardaSessao } from '@/components/autenticacao/guarda-sessao';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useSessao } from '@/hooks/use-sessao';
 import { normalizarUrlMidia } from '@/utils/url-midia';
+
+const ROTULOS_STATUS_CONTA: Record<string, string> = {
+  ATIVA: 'Ativa',
+  BLOQUEADA: 'Bloqueada',
+  DESATIVADA: 'Desativada',
+  PENDENTE_CONFIRMACAO: 'Pendente de confirmação',
+  AGUARDANDO_CONSENTIMENTO: 'Aguardando consentimento',
+};
+
+function formatarDataNascimento(valor: string | null): string {
+  if (!valor) return 'Não informado';
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(valor.trim());
+  if (match) return `${match[3]}/${match[2]}/${match[1]}`;
+  const data = new Date(valor);
+  if (Number.isNaN(data.getTime())) return valor;
+  return data.toLocaleDateString('pt-BR', { timeZone: 'UTC' });
+}
 
 function mascararDocumento(value: string | null, visibleEnd = 2) {
   if (!value) return 'Não informado';
@@ -29,23 +48,35 @@ function apresentarRg(rg: {
 }
 
 export function TelaMinhaConta() {
-  const { session } = useSessao();
+  const router = useRouter();
+  const { session, signOut } = useSessao();
   const fotoUrl = normalizarUrlMidia(session?.minhaConta.fotoUrl);
 
   return (
     <GuardaSessao mensagem="Carregando os dados da sua conta...">
       {session ? (
         <main className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6 sm:py-10">
-          <p className="text-xs font-semibold tracking-[0.14em] text-green-dark uppercase">
-            Área privada
-          </p>
-          <h1 className="mt-2 font-display text-4xl font-bold text-green-dark uppercase">
-            Minha conta
-          </h1>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            Estes dados civis são privados e não fazem parte do seu perfil
-            público.
-          </p>
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <p className="text-xs font-semibold tracking-[0.14em] text-green-dark uppercase">
+                Área privada
+              </p>
+              <h1 className="mt-2 font-display text-4xl font-bold text-green-dark uppercase">
+                Minha conta
+              </h1>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                Estes dados civis são privados e não fazem parte do seu perfil
+                público.
+              </p>
+            </div>
+            <BotaoSair
+              label="Sair"
+              onConfirm={async () => {
+                await signOut?.();
+                router.replace('/login');
+              }}
+            />
+          </div>
 
           <Card className="mt-7 rounded-md border-t-2 border-t-green-dark">
             <CardHeader>
@@ -99,14 +130,17 @@ export function TelaMinhaConta() {
                     Data de nascimento
                   </dt>
                   <dd className="mt-1 text-sm">
-                    {session.minhaConta.dataNascimento ?? 'Não informado'}
+                    {formatarDataNascimento(session.minhaConta.dataNascimento)}
                   </dd>
                 </div>
                 <div>
                   <dt className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                     Estado da conta
                   </dt>
-                  <dd className="mt-1 text-sm">{session.minhaConta.status}</dd>
+                  <dd className="mt-1 text-sm">
+                    {ROTULOS_STATUS_CONTA[session.minhaConta.status] ??
+                      session.minhaConta.status}
+                  </dd>
                 </div>
               </dl>
             </CardContent>

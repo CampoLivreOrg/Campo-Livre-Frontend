@@ -35,7 +35,7 @@ export function LayoutAutenticacao({ children }: { children: ReactNode }) {
 
           <div className="flex items-center gap-2 border-t border-white/20 pt-4 text-xs font-medium text-white/65">
             <MapPin className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-            <span>Franca, SP · esporte amador conectado</span>
+            <span>Esporte amador conectado</span>
           </div>
         </div>
       </aside>

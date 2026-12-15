@@ -7,6 +7,7 @@ import type { PerfisLeaderboardsApi } from '@/services/perfis-leaderboards/perfi
 
 const atualizarMinhaConta = vi.fn().mockResolvedValue({});
 const recarregarMinhaConta = vi.fn().mockResolvedValue({});
+const signOut = vi.fn().mockResolvedValue(undefined);
 const municipiosApi = {
   listarMunicipios: vi.fn(function (this: unknown) {
     expect(this).toBe(municipiosApi);
@@ -67,6 +68,7 @@ vi.mock('@/hooks/use-sessao', () => ({
     session: { minhaConta: conta },
     executarAutenticado: <T,>(op: (token: string) => Promise<T>) => op('token'),
     recarregarMinhaConta,
+    signOut,
   }),
 }));
 
@@ -150,5 +152,29 @@ describe('perfil integrado', () => {
       'href',
       '/minha-conta/seguranca',
     );
+  });
+
+  it('exibe prévia imediata da foto selecionada e oferece botão Sair da conta', async () => {
+    const originalCreate = URL.createObjectURL;
+    const originalRevoke = URL.revokeObjectURL;
+    URL.createObjectURL = vi.fn().mockReturnValue('blob:foto-previa');
+    URL.revokeObjectURL = vi.fn();
+
+    try {
+      renderPerfilIntegrado();
+      const input = screen.getByLabelText('Arquivo da foto');
+      const arquivo = new File(['png'], 'avatar.png', { type: 'image/png' });
+      fireEvent.change(input, { target: { files: [arquivo] } });
+
+      expect(
+        await screen.findByAltText('Prévia da nova foto de Gabriel'),
+      ).toHaveAttribute('src', 'blob:foto-previa');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Sair da conta' }));
+      await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
+    } finally {
+      URL.createObjectURL = originalCreate;
+      URL.revokeObjectURL = originalRevoke;
+    }
   });
 });

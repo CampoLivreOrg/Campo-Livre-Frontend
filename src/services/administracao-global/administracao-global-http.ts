@@ -5,6 +5,7 @@ import type {
   EntradaEdicaoPrefeitura,
   FiltrosAdministradores,
   FiltrosPrefeiturasAdministrativas,
+  OpcoesBuscaUsuarioInstitucional,
   PaginaAdministradores,
   PaginaPrefeiturasAdministrativas,
   PaginaUsuariosInstitucionais,
@@ -32,7 +33,7 @@ export class AdministracaoGlobalHttp implements AdministracaoGlobalApi {
       tamanho: String(filtros.tamanho ?? 20),
     });
     const nome = filtros.nome?.trim();
-    const email = filtros.email?.trim();
+    const email = filtros.email?.trim().toLowerCase();
     if (nome) query.set('nome', nome);
     if (email) query.set('email', email);
     return this.client.request<PaginaAdministradores>(
@@ -44,9 +45,14 @@ export class AdministracaoGlobalHttp implements AdministracaoGlobalApi {
   buscarUsuarioPorEmail(
     email: string,
     accessToken: string,
+    opcoes?: OpcoesBuscaUsuarioInstitucional,
   ): Promise<PaginaUsuariosInstitucionais> {
+    const emailNormalizado = email.trim().toLowerCase();
+    const query = `email=${encodeURIComponent(emailNormalizado)}${
+      opcoes?.incluirBloqueadas ? '&incluirBloqueadas=true' : ''
+    }`;
     return this.client.request<PaginaUsuariosInstitucionais>(
-      `/usuarios/busca-institucional?email=${encodeURIComponent(email.trim())}`,
+      `/usuarios/busca-institucional?${query}`,
       { accessToken },
     );
   }

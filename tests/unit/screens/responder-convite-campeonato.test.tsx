@@ -56,6 +56,32 @@ describe('TelaResponderConviteCampeonato', () => {
     expect(
       await screen.findByText(/participação confirmada no campeonato/i),
     ).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: 'Definir elenco do campeonato' }),
+    ).toHaveAttribute('href', '/atleta/time/time-1#campeonatos-do-time');
+  });
+
+  it('trata convite já respondido (409) ocultando botões de resposta', async () => {
+    mocks.aceitarConviteCampeonato.mockRejectedValueOnce(
+      new ErroApi({
+        type: 'about:blank',
+        title: 'Conflito',
+        status: 409,
+        codigo: 'ESTADO_INCOMPATIVEL',
+      }),
+    );
+
+    render(<TelaResponderConviteCampeonato />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Aceitar convite' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Confirmar aceite' }),
+    );
+
+    expect(await screen.findByText(/já foi respondido/i)).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Aceitar convite' }),
+    ).not.toBeInTheDocument();
   });
 
   it('confirma recusa e trata erro 403', async () => {

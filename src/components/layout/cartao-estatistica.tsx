@@ -15,14 +15,14 @@ export function CartaoEstatistica({
   return (
     <div
       className={cn(
-        'border-t-2 bg-transparent pt-4',
+        'cl-anim-entrada cl-hover-campo border-t-2 bg-transparent pt-4',
         tone === 'navy' ? 'border-navy-mid/35' : 'border-green-mid/35',
       )}
     >
       <p className="text-xs font-medium text-muted-foreground">{label}</p>
       <p
         className={cn(
-          'mt-1 font-display text-2xl font-bold',
+          'mt-1 font-display text-2xl font-bold tabular-nums',
           tone === 'navy' ? 'text-navy-dark' : 'text-green-dark',
         )}
       >

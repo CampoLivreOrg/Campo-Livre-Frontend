@@ -9,6 +9,14 @@ import { useSessao } from '@/hooks/use-sessao';
 import { TelaChaveamento } from '@/screens/organizador/chaveamento';
 import { TelaGerenciarPartidas } from '@/screens/organizador/gerenciar-partidas';
 import { TelaGerenciarTimes } from '@/screens/organizador/gerenciar-times';
+import { ErroApi } from '@/services/api/problem-details';
+import {
+  criteriosDesempateConfiguraveisPadrao,
+  rotulosCriterioDesempate,
+  rotulosEstadoCampeonato,
+  rotulosFormatoCampeonato,
+  traduzirCodigoDominio,
+} from '@/services/campeonatos/rotulos-dominio';
 import type {
   ConfiguracaoRegulamento,
   CriterioDesempate,
@@ -18,6 +26,10 @@ import type {
   UsuarioElegivelOrganizador,
 } from '@/types/api/campeonatos';
 import { CabecalhoPagina } from '@/components/layout/cabecalho-pagina';
+import {
+  BannerCelebracaoCampo,
+  IndicadorEtapasCampeonato,
+} from '@/components/ui/animacoes-futebol';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -41,36 +53,19 @@ const secoes: Array<{ valor: SecaoCampeonato; rotulo: string }> = [
   { valor: 'equipe', rotulo: 'Equipe organizadora' },
 ];
 
-const estadoLabel: Record<DetalheAdministrativoCampeonato['status'], string> = {
-  EM_INSCRICOES: 'Em inscrições',
-  AGUARDANDO_SORTEIO: 'Aguardando sorteio',
-  EM_ANDAMENTO: 'Em andamento',
-  ENCERRADO: 'Encerrado',
-  CANCELADO: 'Cancelado',
-};
-
-const formatoLabel: Record<DetalheAdministrativoCampeonato['formato'], string> =
-  {
-    PONTOS_CORRIDOS: 'Pontos corridos',
-    MATA_MATA: 'Mata-mata',
-    GRUPOS_E_MATA_MATA: 'Grupos e mata-mata',
-  };
-
-const rotulosCriterioDesempate: Record<CriterioDesempate, string> = {
-  PONTOS: 'Pontos',
-  VITORIAS: 'Vitórias',
-  SALDO_GOLS: 'Saldo de gols',
-  GOLS_PRO: 'Gols pró',
-  CONFRONTO_DIRETO: 'Confronto direto',
-  ORDEM_INSCRICAO: 'Ordem de inscrição (fixo por último)',
-};
-
-const criteriosConfiguraveisPadrao: Exclude<
-  CriterioDesempate,
-  'ORDEM_INSCRICAO'
->[] = ['PONTOS', 'VITORIAS', 'SALDO_GOLS', 'GOLS_PRO', 'CONFRONTO_DIRETO'];
-
 const TAMANHO_PAGINA = 100;
+
+function extrairMensagemErro(erro: unknown, fallback: string): string {
+  if (erro instanceof ErroApi) {
+    if (erro.problem.detail && erro.problem.detail !== erro.problem.codigo) {
+      return erro.problem.detail;
+    }
+    if (erro.problem.codigo) {
+      return traduzirCodigoDominio(erro.problem.codigo);
+    }
+  }
+  return fallback;
+}
 
 export function TelaVisaoGeralCampeonato({
   campeonatoId,
@@ -93,11 +88,24 @@ export function TelaVisaoGeralCampeonato({
   const [faseDesempateId, setFaseDesempateId] = useState('');
   const [criteriosOrdenados, setCriteriosOrdenados] = useState<
     Array<Exclude<CriterioDesempate, 'ORDEM_INSCRICAO'>>
-  >(criteriosConfiguraveisPadrao);
+  >(criteriosDesempateConfiguraveisPadrao);
   const [criteriosAtivos, setCriteriosAtivos] = useState<
     Set<Exclude<CriterioDesempate, 'ORDEM_INSCRICAO'>>
-  >(() => new Set(criteriosConfiguraveisPadrao));
+  >(() => new Set(criteriosDesempateConfiguraveisPadrao));
   const [salvandoCriterios, setSalvandoCriterios] = useState(false);
+  const [errosValidacao, setErrosValidacao] = useState<
+    Array<{ codigo: string; mensagem: string }>
+  >([]);
+  const [confirmacaoFinalizacaoAberta, setConfirmacaoFinalizacaoAberta] =
+    useState(false);
+  const [finalizandoInscricoes, setFinalizandoInscricoes] = useState(false);
+  const [cancelamentoAberto, setCancelamentoAberto] = useState(false);
+  const [confirmacaoCancelamento, setConfirmacaoCancelamento] = useState(false);
+  const [organizadorRemovendoId, setOrganizadorRemovendoId] = useState<
+    string | null
+  >(null);
+  const [motivoRemocao, setMotivoRemocao] = useState('');
+  const [removendoOrganizador, setRemovendoOrganizador] = useState(false);
   const [organizadores, setOrganizadores] = useState<OrganizadorCampeonato[]>(
     [],
   );
@@ -150,18 +158,20 @@ export function TelaVisaoGeralCampeonato({
       const configuraveis = fase.criteriosDesempate.filter(
         (item): item is Exclude<CriterioDesempate, 'ORDEM_INSCRICAO'> =>
           item !== 'ORDEM_INSCRICAO' &&
-          criteriosConfiguraveisPadrao.includes(item),
+          criteriosDesempateConfiguraveisPadrao.includes(item),
       );
       const ativos = new Set(configuraveis);
       setCriteriosAtivos(ativos);
       setCriteriosOrdenados([
         ...configuraveis,
-        ...criteriosConfiguraveisPadrao.filter((item) => !ativos.has(item)),
+        ...criteriosDesempateConfiguraveisPadrao.filter(
+          (item) => !ativos.has(item),
+        ),
       ]);
       return;
     }
-    setCriteriosOrdenados([...criteriosConfiguraveisPadrao]);
-    setCriteriosAtivos(new Set(criteriosConfiguraveisPadrao));
+    setCriteriosOrdenados([...criteriosDesempateConfiguraveisPadrao]);
+    setCriteriosAtivos(new Set(criteriosDesempateConfiguraveisPadrao));
   }
 
   async function carregarDetalhe(identidadeEsperada = identidadeSessao) {
@@ -322,8 +332,19 @@ export function TelaVisaoGeralCampeonato({
   const responsavel = campeonato.autoridade.funcao === 'RESPONSAVEL';
   const pode = (operacao: string) =>
     campeonato.operacoesPermitidas.includes(operacao);
+  const temPermissaoEditar =
+    campeonato.autoridade.permissoes.includes('EDITAR_DADOS');
   const podeExecutarAcaoGeral = (operacao: string) =>
-    pode(operacao) && campeonato.autoridade.permissoes.includes('EDITAR_DADOS');
+    pode(operacao) && temPermissaoEditar;
+  const podeEditarDados = responsavel && podeExecutarAcaoGeral('ATUALIZAR');
+  const podeValidarConfiguracao =
+    responsavel && campeonato.status === 'EM_INSCRICOES' && temPermissaoEditar;
+  const podeCancelarCampeonato =
+    responsavel &&
+    temPermissaoEditar &&
+    (campeonato.status === 'EM_INSCRICOES' ||
+      campeonato.status === 'AGUARDANDO_SORTEIO' ||
+      campeonato.status === 'EM_ANDAMENTO');
   const podeConfigurarEstrutura =
     campeonato.status === 'EM_INSCRICOES' &&
     campeonato.autoridade.permissoes.includes('CONFIGURAR_ESTRUTURA') &&
@@ -336,7 +357,7 @@ export function TelaVisaoGeralCampeonato({
     <>
       <CabecalhoPagina
         title={campeonato.nome}
-        subtitle={`${formatoLabel[campeonato.formato]} · ${campeonato.contexto === 'PREFEITURA' ? 'Prefeitura' : 'Contexto pessoal'}`}
+        subtitle={`${rotulosFormatoCampeonato[campeonato.formato]} · ${campeonato.contexto === 'PREFEITURA' ? 'Prefeitura' : 'Organização pessoal'}`}
         actions={
           <Button asChild variant="campoOutline">
             <Link href={`/campeonatos/${campeonatoId}`}>
@@ -345,10 +366,21 @@ export function TelaVisaoGeralCampeonato({
           </Button>
         }
       />
+      {campeonato.status !== 'CANCELADO' ? (
+        <IndicadorEtapasCampeonato
+          etapaAtual={campeonato.status}
+          className="mb-4"
+        />
+      ) : null}
       <div className="mb-2 flex flex-wrap items-center gap-3 text-sm">
         <span className="font-semibold text-green-dark">
-          {estadoLabel[campeonato.status]}
+          {rotulosEstadoCampeonato[campeonato.status]}
         </span>
+        {campeonato.contexto === 'PREFEITURA' ? (
+          <span className="rounded-md border border-green-mid/40 bg-green-pale px-2.5 py-0.5 text-xs font-semibold text-green-dark">
+            Autorizado · Isento (Prefeitura)
+          </span>
+        ) : null}
         <span className="text-muted-foreground">
           {responsavel ? 'Você é o responsável' : 'Você atua como organizador'}
         </span>
@@ -405,8 +437,16 @@ export function TelaVisaoGeralCampeonato({
               Dados do campeonato
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Dados recuperados da projeção administrativa vigente.
+              Informações básicas e situação atual da competição.
             </p>
+            {!responsavel ? (
+              <p
+                role="note"
+                className="mt-3 border-l-4 border-warning bg-card px-3 py-2 text-sm text-muted-foreground"
+              >
+                Somente o organizador responsável pode editar os dados gerais.
+              </p>
+            ) : null}
           </div>
           <div className="grid gap-5 sm:grid-cols-2">
             <label className="text-sm font-semibold">
@@ -414,6 +454,7 @@ export function TelaVisaoGeralCampeonato({
               <Input
                 className="mt-2"
                 value={nome}
+                disabled={!podeEditarDados}
                 onChange={(e) => setNome(e.target.value)}
               />
             </label>
@@ -432,7 +473,7 @@ export function TelaVisaoGeralCampeonato({
               Formato
               <Input
                 className="mt-2"
-                value={formatoLabel[campeonato.formato]}
+                value={rotulosFormatoCampeonato[campeonato.formato]}
                 readOnly
               />
             </label>
@@ -442,11 +483,12 @@ export function TelaVisaoGeralCampeonato({
                 type="date"
                 className="mt-2"
                 value={inicio}
+                disabled={!podeEditarDados}
                 onChange={(e) => setInicio(e.target.value)}
               />
             </label>
           </div>
-          {podeExecutarAcaoGeral('ATUALIZAR') ? (
+          {podeEditarDados ? (
             <Button
               variant="campo"
               disabled={salvando || !nome.trim()}
@@ -489,10 +531,23 @@ export function TelaVisaoGeralCampeonato({
             <h3 className="font-display text-lg font-semibold">
               Validação da configuração
             </h3>
-            {campeonato.configuracao.pendencias.length ? (
-              <ul className="mt-3 list-disc pl-5 text-sm text-muted-foreground">
+            {errosValidacao.length ? (
+              <ul
+                role="alert"
+                className="mt-3 list-disc space-y-1 pl-5 text-sm text-destructive"
+              >
+                {errosValidacao.map((item, indice) => (
+                  <li key={`${item.codigo}-${indice}`}>
+                    {item.mensagem && item.mensagem !== item.codigo
+                      ? item.mensagem
+                      : traduzirCodigoDominio(item.codigo)}
+                  </li>
+                ))}
+              </ul>
+            ) : campeonato.configuracao.pendencias.length ? (
+              <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
                 {campeonato.configuracao.pendencias.map((item) => (
-                  <li key={item}>{item}</li>
+                  <li key={item}>{traduzirCodigoDominio(item)}</li>
                 ))}
               </ul>
             ) : (
@@ -501,7 +556,7 @@ export function TelaVisaoGeralCampeonato({
               </p>
             )}
             <div className="mt-4 flex flex-wrap gap-2">
-              {podeExecutarAcaoGeral('VALIDAR_CONFIGURACAO') ? (
+              {podeValidarConfiguracao ? (
                 <Button
                   variant="campoOutline"
                   onClick={async () => {
@@ -514,11 +569,16 @@ export function TelaVisaoGeralCampeonato({
                         identidadeSessaoAtual.current !== identidadeDaOperacao
                       )
                         return;
+                      setErrosValidacao(resultado.erros);
                       setFeedback(
                         resultado.valido
-                          ? 'Configuração validada.'
+                          ? 'Configuração validada com sucesso.'
                           : resultado.erros
-                              .map((item) => item.mensagem)
+                              .map((item) =>
+                                item.mensagem && item.mensagem !== item.codigo
+                                  ? item.mensagem
+                                  : traduzirCodigoDominio(item.codigo),
+                              )
                               .join(' · '),
                       );
                       try {
@@ -531,62 +591,119 @@ export function TelaVisaoGeralCampeonato({
                             'Configuração validada, mas não foi possível atualizar a leitura.',
                           );
                       }
-                    } catch {
-                      if (
-                        identidadeSessaoAtual.current === identidadeDaOperacao
-                      )
-                        setFeedback('Não foi possível validar a configuração.');
-                    }
-                  }}
-                >
-                  Validar campeonato
-                </Button>
-              ) : null}
-              {podeExecutarAcaoGeral('FINALIZAR_INSCRICOES') ? (
-                <Button
-                  variant="campo"
-                  onClick={async () => {
-                    const identidadeDaOperacao = identidadeSessao;
-                    chaveFinalizacao.current ??= crypto.randomUUID();
-                    try {
-                      await executarAutenticado((token) =>
-                        api.finalizarInscricoes(
-                          campeonatoId,
-                          token,
-                          chaveFinalizacao.current!,
-                        ),
-                      );
-                      if (
-                        identidadeSessaoAtual.current !== identidadeDaOperacao
-                      )
-                        return;
-                      setFeedback('Inscrições finalizadas.');
-                      try {
-                        const detalheAtualizado =
-                          await carregarDetalhe(identidadeDaOperacao);
-                        if (detalheAtualizado) chaveFinalizacao.current = null;
-                      } catch {
-                        if (
-                          identidadeSessaoAtual.current === identidadeDaOperacao
-                        )
-                          setFeedback(
-                            'Inscrições finalizadas, mas não foi possível atualizar a leitura.',
-                          );
-                      }
-                    } catch {
+                    } catch (erroCapturado: unknown) {
                       if (
                         identidadeSessaoAtual.current === identidadeDaOperacao
                       )
                         setFeedback(
-                          'Não foi possível finalizar as inscrições.',
+                          extrairMensagemErro(
+                            erroCapturado,
+                            'Não foi possível validar a configuração.',
+                          ),
                         );
                     }
+                  }}
+                >
+                  Validar configuração
+                </Button>
+              ) : null}
+              {podeExecutarAcaoGeral('FINALIZAR_INSCRICOES') &&
+              !confirmacaoFinalizacaoAberta ? (
+                <Button
+                  variant="campo"
+                  onClick={() => {
+                    setConfirmacaoFinalizacaoAberta(true);
+                    setFeedback('');
                   }}
                 >
                   Finalizar inscrições
                 </Button>
               ) : null}
             </div>
+            {confirmacaoFinalizacaoAberta &&
+            podeExecutarAcaoGeral('FINALIZAR_INSCRICOES') ? (
+              <div
+                role="alertdialog"
+                aria-label="Confirmar finalização de inscrições"
+                className="mt-4 space-y-3 border border-warning bg-background p-4"
+              >
+                <p className="text-sm font-semibold text-foreground">
+                  Confirmar finalização das inscrições?
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  Esta ação é irreversível. Após finalizar as inscrições, não
+                  será mais possível alterar o regulamento, convidar novos times
+                  ou editar a estrutura de fases.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="campo"
+                    disabled={finalizandoInscricoes}
+                    onClick={async () => {
+                      const identidadeDaOperacao = identidadeSessao;
+                      chaveFinalizacao.current ??= crypto.randomUUID();
+                      setFinalizandoInscricoes(true);
+                      try {
+                        await executarAutenticado((token) =>
+                          api.finalizarInscricoes(
+                            campeonatoId,
+                            token,
+                            chaveFinalizacao.current!,
+                          ),
+                        );
+                        if (
+                          identidadeSessaoAtual.current !== identidadeDaOperacao
+                        )
+                          return;
+                        setConfirmacaoFinalizacaoAberta(false);
+                        setErrosValidacao([]);
+                        setFeedback('Inscrições finalizadas.');
+                        try {
+                          const detalheAtualizado =
+                            await carregarDetalhe(identidadeDaOperacao);
+                          if (detalheAtualizado)
+                            chaveFinalizacao.current = null;
+                        } catch {
+                          if (
+                            identidadeSessaoAtual.current ===
+                            identidadeDaOperacao
+                          )
+                            setFeedback(
+                              'Inscrições finalizadas, mas não foi possível atualizar a leitura.',
+                            );
+                        }
+                      } catch (erroCapturado: unknown) {
+                        if (
+                          identidadeSessaoAtual.current === identidadeDaOperacao
+                        )
+                          setFeedback(
+                            extrairMensagemErro(
+                              erroCapturado,
+                              'Não foi possível finalizar as inscrições.',
+                            ),
+                          );
+                      } finally {
+                        if (
+                          identidadeSessaoAtual.current === identidadeDaOperacao
+                        )
+                          setFinalizandoInscricoes(false);
+                      }
+                    }}
+                  >
+                    {finalizandoInscricoes
+                      ? 'Finalizando...'
+                      : 'Confirmar finalização'}
+                  </Button>
+                  <Button
+                    variant="campoOutline"
+                    disabled={finalizandoInscricoes}
+                    onClick={() => setConfirmacaoFinalizacaoAberta(false)}
+                  >
+                    Cancelar
+                  </Button>
+                </div>
+              </div>
+            ) : null}
           </Card>
           {responsavel && campeonato.status === 'EM_ANDAMENTO' ? (
             <Card className="border-warning p-5">
@@ -634,9 +751,24 @@ export function TelaVisaoGeralCampeonato({
                           'Campeonato encerrado, mas não foi possível atualizar a leitura.',
                         );
                     }
-                  } catch {
-                    if (identidadeSessaoAtual.current === identidadeDaOperacao)
-                      setFeedback('Não foi possível encerrar o Campeonato.');
+                  } catch (erroCapturado: unknown) {
+                    if (
+                      identidadeSessaoAtual.current === identidadeDaOperacao
+                    ) {
+                      const detalhe =
+                        erroCapturado instanceof ErroApi &&
+                        erroCapturado.problem.codigo ===
+                          'ESTADO_INCOMPATIVEL' &&
+                        (!erroCapturado.problem.detail ||
+                          erroCapturado.problem.detail ===
+                            erroCapturado.problem.codigo)
+                          ? 'Não foi possível encerrar o campeonato: ainda existem partidas ou confrontos pendentes de conclusão.'
+                          : extrairMensagemErro(
+                              erroCapturado,
+                              'Não foi possível encerrar o Campeonato.',
+                            );
+                      setFeedback(detalhe);
+                    }
                   } finally {
                     if (identidadeSessaoAtual.current === identidadeDaOperacao)
                       setEncerrando(false);
@@ -647,58 +779,121 @@ export function TelaVisaoGeralCampeonato({
               </Button>
             </Card>
           ) : null}
-          {responsavel && podeExecutarAcaoGeral('CANCELAR') ? (
-            <details>
-              <summary className="cursor-pointer font-semibold">
-                Outras ações do campeonato
-              </summary>
-              <div className="mt-4 space-y-3">
-                <Input
-                  aria-label="Motivo do cancelamento"
-                  value={motivoCancelamento}
-                  onChange={(e) => setMotivoCancelamento(e.target.value)}
-                  placeholder="Motivo obrigatório"
-                />
-                <Button
-                  variant="campoOutline"
-                  disabled={!motivoCancelamento.trim()}
-                  onClick={async () => {
-                    const identidadeDaOperacao = identidadeSessao;
-                    try {
-                      await executarAutenticado((token) =>
-                        api.cancelarCampeonato(
-                          campeonatoId,
-                          token,
-                          motivoCancelamento.trim(),
-                        ),
-                      );
-                      if (
-                        identidadeSessaoAtual.current !== identidadeDaOperacao
-                      )
-                        return;
-                      setFeedback('Campeonato cancelado.');
-                      try {
-                        await carregarDetalhe(identidadeDaOperacao);
-                      } catch {
-                        if (
-                          identidadeSessaoAtual.current === identidadeDaOperacao
-                        )
-                          setFeedback(
-                            'Campeonato cancelado, mas não foi possível atualizar a leitura.',
-                          );
-                      }
-                    } catch {
-                      if (
-                        identidadeSessaoAtual.current === identidadeDaOperacao
-                      )
-                        setFeedback('Não foi possível cancelar o Campeonato.');
-                    }
-                  }}
-                >
-                  Confirmar cancelamento
-                </Button>
+          {podeCancelarCampeonato ? (
+            <Card className="border-destructive/40 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-display text-lg font-semibold">
+                    Cancelamento do campeonato
+                  </h3>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    O cancelamento encerra definitivamente o campeonato e
+                    invalida convites pendentes.
+                  </p>
+                </div>
+                {!cancelamentoAberto ? (
+                  <Button
+                    type="button"
+                    variant="campoOutline"
+                    onClick={() => {
+                      setCancelamentoAberto(true);
+                      setMotivoCancelamento('');
+                      setConfirmacaoCancelamento(false);
+                      setFeedback('');
+                    }}
+                  >
+                    Cancelar campeonato
+                  </Button>
+                ) : null}
               </div>
-            </details>
+              {cancelamentoAberto ? (
+                <div className="mt-4 space-y-3 border-t border-border pt-4">
+                  <label className="block text-sm font-semibold">
+                    Motivo do cancelamento
+                    <Input
+                      aria-label="Motivo do cancelamento"
+                      className="mt-2"
+                      value={motivoCancelamento}
+                      onChange={(e) => setMotivoCancelamento(e.target.value)}
+                      placeholder="Informe o motivo obrigatório do cancelamento"
+                    />
+                  </label>
+                  <label className="flex items-center gap-2 text-sm font-medium">
+                    <input
+                      type="checkbox"
+                      checked={confirmacaoCancelamento}
+                      onChange={(e) =>
+                        setConfirmacaoCancelamento(e.target.checked)
+                      }
+                    />
+                    Confirmo o cancelamento definitivo deste campeonato.
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      variant="campo"
+                      disabled={
+                        !motivoCancelamento.trim() || !confirmacaoCancelamento
+                      }
+                      onClick={async () => {
+                        const identidadeDaOperacao = identidadeSessao;
+                        try {
+                          await executarAutenticado((token) =>
+                            api.cancelarCampeonato(
+                              campeonatoId,
+                              token,
+                              motivoCancelamento.trim(),
+                            ),
+                          );
+                          if (
+                            identidadeSessaoAtual.current !==
+                            identidadeDaOperacao
+                          )
+                            return;
+                          setCancelamentoAberto(false);
+                          setMotivoCancelamento('');
+                          setConfirmacaoCancelamento(false);
+                          setFeedback('Campeonato cancelado.');
+                          try {
+                            await carregarDetalhe(identidadeDaOperacao);
+                          } catch {
+                            if (
+                              identidadeSessaoAtual.current ===
+                              identidadeDaOperacao
+                            )
+                              setFeedback(
+                                'Campeonato cancelado, mas não foi possível atualizar a leitura.',
+                              );
+                          }
+                        } catch (erroCapturado: unknown) {
+                          if (
+                            identidadeSessaoAtual.current ===
+                            identidadeDaOperacao
+                          )
+                            setFeedback(
+                              extrairMensagemErro(
+                                erroCapturado,
+                                'Não foi possível cancelar o Campeonato.',
+                              ),
+                            );
+                        }
+                      }}
+                    >
+                      Confirmar cancelamento
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="campoOutline"
+                      onClick={() => {
+                        setCancelamentoAberto(false);
+                        setConfirmacaoCancelamento(false);
+                      }}
+                    >
+                      Voltar
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+            </Card>
           ) : null}
         </section>
       ) : null}
@@ -719,6 +914,15 @@ export function TelaVisaoGeralCampeonato({
               Defina as regras gerais e os parâmetros de WO e bye apresentados
               aos participantes.
             </p>
+            {!responsavel ? (
+              <p
+                role="note"
+                className="mt-3 border-l-4 border-warning bg-card px-3 py-2 text-sm text-muted-foreground"
+              >
+                Somente o organizador responsável pode editar o regulamento e os
+                critérios de desempate.
+              </p>
+            ) : null}
             <label className="mt-5 block text-sm font-semibold">
               Texto do regulamento
               <Textarea
@@ -988,6 +1192,11 @@ export function TelaVisaoGeralCampeonato({
                         ),
                       );
                       setFeedback('Critérios de desempate salvos.');
+                      try {
+                        await carregarDetalhe(identidadeDaOperacao);
+                      } catch {
+                        // leitura parcial após salvar critérios
+                      }
                     }
                   } catch {
                     if (identidadeSessaoAtual.current === identidadeDaOperacao)
@@ -1003,6 +1212,23 @@ export function TelaVisaoGeralCampeonato({
                 {salvandoCriterios
                   ? 'Salvando critérios...'
                   : 'Salvar critérios de desempate'}
+              </Button>
+            </div>
+          ) : podeConfigurarEstrutura && campeonato.formato !== 'MATA_MATA' ? (
+            <div className="border-t border-border pt-6">
+              <h3 className="font-display text-xl font-semibold">
+                Critérios de desempate
+              </h3>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Configure primeiro as fases classificatórias na aba Estrutura
+                para ordenar os critérios de desempate deste campeonato.
+              </p>
+              <Button asChild variant="campoOutline" className="mt-3">
+                <Link
+                  href={`/organizador/campeonato/${campeonatoId}?secao=estrutura`}
+                >
+                  Ir para Estrutura
+                </Link>
               </Button>
             </div>
           ) : null}
@@ -1149,48 +1375,111 @@ export function TelaVisaoGeralCampeonato({
                 campeonato.autoridade.permissoes.includes(
                   'GERENCIAR_EQUIPE',
                 ) ? (
-                  <Button
-                    size="sm"
-                    variant="campoOutline"
-                    onClick={async () => {
-                      const identidadeDaOperacao = identidadeSessao;
-                      try {
-                        await executarAutenticado((token) =>
-                          api.removerOrganizador(
-                            campeonatoId,
-                            organizador.organizadorId,
-                            token,
-                            'Remoção pela equipe responsável',
-                          ),
-                        );
-                        if (
-                          identidadeSessaoAtual.current !== identidadeDaOperacao
-                        )
-                          return;
-                        setFeedback('Organizador removido.');
-                        try {
-                          await carregarEquipe(identidadeDaOperacao);
-                        } catch {
-                          if (
-                            identidadeSessaoAtual.current ===
-                            identidadeDaOperacao
-                          )
-                            setFeedback(
-                              'Organizador removido, mas não foi possível atualizar a equipe.',
-                            );
-                        }
-                      } catch {
-                        if (
-                          identidadeSessaoAtual.current === identidadeDaOperacao
-                        )
-                          setFeedback(
-                            'Não foi possível remover o organizador.',
-                          );
-                      }
-                    }}
-                  >
-                    Remover
-                  </Button>
+                  organizadorRemovendoId === organizador.organizadorId ? (
+                    <div className="mt-3 w-full space-y-3 border-t border-border pt-3">
+                      <label className="block text-sm font-semibold">
+                        Motivo da remoção
+                        <Input
+                          aria-label="Motivo da remoção"
+                          className="mt-2"
+                          value={motivoRemocao}
+                          onChange={(e) => setMotivoRemocao(e.target.value)}
+                          placeholder="Informe o motivo da remoção"
+                        />
+                      </label>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          size="sm"
+                          variant="campo"
+                          disabled={
+                            !motivoRemocao.trim() || removendoOrganizador
+                          }
+                          onClick={async () => {
+                            const identidadeDaOperacao = identidadeSessao;
+                            setRemovendoOrganizador(true);
+                            try {
+                              await executarAutenticado((token) =>
+                                api.removerOrganizador(
+                                  campeonatoId,
+                                  organizador.organizadorId,
+                                  token,
+                                  motivoRemocao.trim(),
+                                ),
+                              );
+                              if (
+                                identidadeSessaoAtual.current !==
+                                identidadeDaOperacao
+                              )
+                                return;
+                              setOrganizadorRemovendoId(null);
+                              setMotivoRemocao('');
+                              setFeedback('Organizador removido.');
+                              try {
+                                await carregarEquipe(identidadeDaOperacao);
+                              } catch {
+                                if (
+                                  identidadeSessaoAtual.current ===
+                                  identidadeDaOperacao
+                                )
+                                  setFeedback(
+                                    'Organizador removido, mas não foi possível atualizar a equipe.',
+                                  );
+                              }
+                            } catch (erroCapturado: unknown) {
+                              if (
+                                identidadeSessaoAtual.current ===
+                                identidadeDaOperacao
+                              ) {
+                                const msg =
+                                  erroCapturado instanceof ErroApi &&
+                                  erroCapturado.problem.codigo ===
+                                    'ESTADO_INCOMPATIVEL'
+                                    ? 'Não é possível remover colaboradores após o encerramento das inscrições.'
+                                    : extrairMensagemErro(
+                                        erroCapturado,
+                                        'Não foi possível remover o organizador.',
+                                      );
+                                setFeedback(msg);
+                              }
+                            } finally {
+                              if (
+                                identidadeSessaoAtual.current ===
+                                identidadeDaOperacao
+                              )
+                                setRemovendoOrganizador(false);
+                            }
+                          }}
+                        >
+                          {removendoOrganizador
+                            ? 'Removendo...'
+                            : 'Confirmar remoção'}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="campoOutline"
+                          disabled={removendoOrganizador}
+                          onClick={() => {
+                            setOrganizadorRemovendoId(null);
+                            setMotivoRemocao('');
+                          }}
+                        >
+                          Cancelar
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="campoOutline"
+                      onClick={() => {
+                        setOrganizadorRemovendoId(organizador.organizadorId);
+                        setMotivoRemocao('');
+                        setFeedback('');
+                      }}
+                    >
+                      Remover
+                    </Button>
+                  )
                 ) : null}
               </div>
             ))}
@@ -1203,7 +1492,14 @@ export function TelaVisaoGeralCampeonato({
         </section>
       ) : null}
 
-      {feedback ? (
+      {feedback === 'Campeonato encerrado.' ? (
+        <BannerCelebracaoCampo
+          tipo="campeonato"
+          titulo={feedback}
+          descricao="O histórico e os resultados finais permanecem públicos."
+          className="mt-5"
+        />
+      ) : feedback ? (
         <p role="status" className="mt-5 text-sm font-semibold text-green-dark">
           {feedback}
         </p>

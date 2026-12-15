@@ -66,6 +66,7 @@ describe('TelaResponderConviteTime', () => {
       ),
     );
     expect(await screen.findByText('Convite aceito.')).toBeVisible();
+    expect(screen.queryByText('Confirmar recusa')).not.toBeInTheDocument();
   });
 
   it('renderiza apenas ações permitidas pela projeção', async () => {

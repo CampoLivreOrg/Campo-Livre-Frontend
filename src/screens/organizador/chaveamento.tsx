@@ -9,7 +9,15 @@ import {
   criarFasesPadrao,
   type OpcoesEstruturaCampeonato,
 } from '@/services/campeonatos/estrutura-campeonato';
+import {
+  criteriosDesempateConfiguraveisPadrao,
+  rotulosCriterioDesempate,
+  rotulosFormatoCampeonato,
+  rotulosStatusMaterializacao,
+  rotulosTipoFase,
+} from '@/services/campeonatos/rotulos-dominio';
 import type {
+  CriterioDesempate,
   DetalheAdministrativoCampeonato,
   DistribuicaoCampeonato,
   EstruturaMaterializadaCampeonato,
@@ -18,14 +26,11 @@ import type {
   PaginaTimesParticipantes,
 } from '@/types/api/campeonatos';
 import { CabecalhoPagina } from '@/components/layout/cabecalho-pagina';
+import { BannerCelebracaoCampo } from '@/components/ui/animacoes-futebol';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 
-const rotulosFormato: Record<FormatoCampeonato, string> = {
-  PONTOS_CORRIDOS: 'Pontos corridos',
-  MATA_MATA: 'Mata-mata',
-  GRUPOS_E_MATA_MATA: 'Grupos e mata-mata',
-};
+const rotulosFormato = rotulosFormatoCampeonato;
 
 const TAMANHO_PAGINA = 100;
 
@@ -149,6 +154,14 @@ export function TelaChaveamento({
   const [gerando, setGerando] = useState(false);
   const [iniciando, setIniciando] = useState(false);
   const [feedback, setFeedback] = useState('');
+  const [faseDesempateId, setFaseDesempateId] = useState('');
+  const [criteriosOrdenados, setCriteriosOrdenados] = useState<
+    Array<Exclude<CriterioDesempate, 'ORDEM_INSCRICAO'>>
+  >(criteriosDesempateConfiguraveisPadrao);
+  const [criteriosAtivos, setCriteriosAtivos] = useState<
+    Set<Exclude<CriterioDesempate, 'ORDEM_INSCRICAO'>>
+  >(() => new Set(criteriosDesempateConfiguraveisPadrao));
+  const [salvandoCriterios, setSalvandoCriterios] = useState(false);
   const chavesEtapas = useRef<
     Partial<Record<'distribuicao' | 'pontosCorridos' | 'mataMata', string>>
   >({});
@@ -227,6 +240,29 @@ export function TelaChaveamento({
             setOpcoes((atuais) =>
               extrairOpcoesDasFases(fasesSalvas.fases, atuais),
             );
+            const primeiraClassificatoria = fasesSalvas.fases.find(
+              (item) =>
+                item.tipo === 'PONTOS_CORRIDOS' || item.tipo === 'GRUPOS',
+            );
+            setFaseDesempateId(primeiraClassificatoria?.faseId ?? '');
+            if (primeiraClassificatoria?.criteriosDesempate?.length) {
+              const configuraveis =
+                primeiraClassificatoria.criteriosDesempate.filter(
+                  (
+                    item,
+                  ): item is Exclude<CriterioDesempate, 'ORDEM_INSCRICAO'> =>
+                    item !== 'ORDEM_INSCRICAO' &&
+                    criteriosDesempateConfiguraveisPadrao.includes(item),
+                );
+              const ativos = new Set(configuraveis);
+              setCriteriosAtivos(ativos);
+              setCriteriosOrdenados([
+                ...configuraveis,
+                ...criteriosDesempateConfiguraveisPadrao.filter(
+                  (item) => !ativos.has(item),
+                ),
+              ]);
+            }
           }
           setDistribuicao(distribuicaoSalva);
           setEstruturaPersistida(estruturaSalva);
@@ -275,6 +311,9 @@ export function TelaChaveamento({
     fasesPersistidas?.fases.length &&
     !fasesComParametrosCompletos(fasesPersistidas.fases),
   );
+  const fasesClassificatorias = (fasesPersistidas?.fases ?? []).filter(
+    (fase) => fase.tipo === 'PONTOS_CORRIDOS' || fase.tipo === 'GRUPOS',
+  );
 
   return (
     <>
@@ -290,6 +329,15 @@ export function TelaChaveamento({
             Configure as fases antes de finalizar as inscrições; depois
             distribua os Times e gere todos os confrontos.
           </p>
+          {!responsavel ? (
+            <p
+              role="note"
+              className="mt-3 border-l-4 border-warning bg-card px-3 py-2 text-sm text-muted-foreground"
+            >
+              Somente o organizador responsável pode configurar a estrutura de
+              fases e gerar o chaveamento.
+            </p>
+          ) : null}
         </div>
       )}
 
@@ -343,7 +391,8 @@ export function TelaChaveamento({
                   Fase {fase.ordem} · {fase.nome}
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  {fase.tipo} · {fase.statusMaterializacao}
+                  {rotulosTipoFase[fase.tipo]} ·{' '}
+                  {rotulosStatusMaterializacao[fase.statusMaterializacao]}
                 </p>
                 {fase.grupos.length ? (
                   <p className="mt-1 text-sm">
@@ -559,6 +608,12 @@ export function TelaChaveamento({
                     setOpcoes((atuais) =>
                       extrairOpcoesDasFases(fasesAtualizadas.fases, atuais),
                     );
+                    const primeiraClassificatoria = fasesAtualizadas.fases.find(
+                      (item) =>
+                        item.tipo === 'PONTOS_CORRIDOS' ||
+                        item.tipo === 'GRUPOS',
+                    );
+                    setFaseDesempateId(primeiraClassificatoria?.faseId ?? '');
                   }
                 } catch {
                   if (identidadeSessaoAtual.current === identidadeDaOperacao) {
@@ -610,6 +665,137 @@ export function TelaChaveamento({
             bloqueada até a API publicar esses dados.
           </p>
         </Card>
+      ) : null}
+
+      {configuravel &&
+      podeConfigurar &&
+      fasesClassificatorias.length > 0 &&
+      typeof campeonatosApi.configurarCriteriosDesempate === 'function' ? (
+        <section
+          aria-labelledby="criterios-desempate-estrutura"
+          className="mb-7 border-t border-border pt-6"
+        >
+          <h3
+            id="criterios-desempate-estrutura"
+            className="font-display text-xl font-semibold"
+          >
+            Critérios de desempate
+          </h3>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Defina a ordem de desempate das fases classificatórias antes de
+            validar a configuração. A ordem de inscrição permanece sempre por
+            último.
+          </p>
+          <div className="mt-4 divide-y divide-border border-y border-border">
+            {criteriosOrdenados.map((criterio, indice) => {
+              const ativo = criteriosAtivos.has(criterio);
+              return (
+                <div
+                  key={criterio}
+                  className="flex flex-wrap items-center justify-between gap-3 py-3"
+                >
+                  <label className="flex items-center gap-2 text-sm font-medium">
+                    <input
+                      type="checkbox"
+                      checked={ativo}
+                      onChange={(event) => {
+                        setCriteriosAtivos((atual) => {
+                          const proximo = new Set(atual);
+                          if (event.target.checked) proximo.add(criterio);
+                          else proximo.delete(criterio);
+                          return proximo;
+                        });
+                      }}
+                    />
+                    {indice + 1}. {rotulosCriterioDesempate[criterio]}
+                  </label>
+                  <div className="flex gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="campoOutline"
+                      disabled={indice === 0}
+                      onClick={() =>
+                        setCriteriosOrdenados((atual) => {
+                          const proximo = [...atual];
+                          const [item] = proximo.splice(indice, 1);
+                          if (!item) return atual;
+                          proximo.splice(indice - 1, 0, item);
+                          return proximo;
+                        })
+                      }
+                    >
+                      Subir
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="campoOutline"
+                      disabled={indice === criteriosOrdenados.length - 1}
+                      onClick={() =>
+                        setCriteriosOrdenados((atual) => {
+                          const proximo = [...atual];
+                          const [item] = proximo.splice(indice, 1);
+                          if (!item) return atual;
+                          proximo.splice(indice + 1, 0, item);
+                          return proximo;
+                        })
+                      }
+                    >
+                      Descer
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+            <div className="flex items-center justify-between py-3 text-sm text-muted-foreground">
+              <span>Último · {rotulosCriterioDesempate.ORDEM_INSCRICAO}</span>
+            </div>
+          </div>
+          <Button
+            className="mt-4"
+            variant="campo"
+            disabled={salvandoCriterios || !faseDesempateId}
+            onClick={async () => {
+              const identidadeDaOperacao = identidadeSessao;
+              const selecionados: CriterioDesempate[] = [
+                ...criteriosOrdenados.filter((item) =>
+                  criteriosAtivos.has(item),
+                ),
+                'ORDEM_INSCRICAO',
+              ];
+              setSalvandoCriterios(true);
+              setFeedback('');
+              try {
+                await executarAutenticado((token) =>
+                  campeonatosApi.configurarCriteriosDesempate(
+                    campeonatoId,
+                    faseDesempateId,
+                    token,
+                    selecionados,
+                  ),
+                );
+                if (identidadeSessaoAtual.current === identidadeDaOperacao) {
+                  setFeedback('Critérios de desempate salvos.');
+                }
+              } catch {
+                if (identidadeSessaoAtual.current === identidadeDaOperacao) {
+                  setFeedback(
+                    'Não foi possível salvar os critérios de desempate.',
+                  );
+                }
+              } finally {
+                if (identidadeSessaoAtual.current === identidadeDaOperacao) {
+                  setSalvandoCriterios(false);
+                }
+              }
+            }}
+          >
+            {salvandoCriterios
+              ? 'Salvando critérios...'
+              : 'Salvar critérios de desempate'}
+          </Button>
+        </section>
       ) : null}
 
       {aguardandoGeracao && podeGerar ? (
@@ -902,7 +1088,14 @@ export function TelaChaveamento({
         </Card>
       ) : null}
 
-      {feedback ? (
+      {feedback === 'Campeonato iniciado.' ? (
+        <BannerCelebracaoCampo
+          tipo="campeonato"
+          titulo={feedback}
+          descricao="A bola vai rolar: as partidas já podem receber súmulas e resultados."
+          className="mt-5"
+        />
+      ) : feedback ? (
         <p role="status" className="mt-5 text-sm font-semibold text-green-dark">
           {feedback}
         </p>

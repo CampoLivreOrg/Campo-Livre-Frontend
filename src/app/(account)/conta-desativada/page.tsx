@@ -1,20 +1,64 @@
-import Link from 'next/link';
+'use client';
 
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+
+import { CHAVE_REDIRECIONAMENTO_DESATIVACAO } from '@/components/autenticacao/guarda-sessao';
 import { Button } from '@/components/ui/button';
 
-export default async function Page({
-  searchParams,
-}: {
-  searchParams: Promise<{
-    eliminacaoPrevistaEm?: string;
-    prazoDias?: string;
-  }>;
-}) {
-  const query = await searchParams;
-  const data = query.eliminacaoPrevistaEm
-    ? new Date(query.eliminacaoPrevistaEm)
-    : null;
-  const dataValida = data && !Number.isNaN(data.getTime()) ? data : null;
+function formatarDataBr(valor?: string | null): string | null {
+  if (!valor) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(valor.trim());
+  if (match) return `${match[3]}/${match[2]}/${match[1]}`;
+  const data = new Date(valor);
+  if (Number.isNaN(data.getTime())) return null;
+  return data.toLocaleDateString('pt-BR', { timeZone: 'UTC' });
+}
+
+export default function Page() {
+  const [eliminacaoPrevistaEm, setEliminacaoPrevistaEm] = useState<
+    string | null
+  >(null);
+  const [prazoDias, setPrazoDias] = useState('90');
+
+  useEffect(() => {
+    window.sessionStorage.removeItem(CHAVE_REDIRECIONAMENTO_DESATIVACAO);
+    const params = new URLSearchParams(window.location.search);
+    const dataQuery = params.get('eliminacaoPrevistaEm');
+    const prazoQuery = params.get('prazoDias');
+
+    if (dataQuery || prazoQuery) {
+      window.sessionStorage.removeItem('campolivre:conta-desativada');
+      queueMicrotask(() => {
+        setEliminacaoPrevistaEm(dataQuery);
+        if (prazoQuery) setPrazoDias(prazoQuery);
+      });
+      return;
+    }
+
+    const salvo = window.sessionStorage.getItem('campolivre:conta-desativada');
+    if (salvo) {
+      window.sessionStorage.removeItem('campolivre:conta-desativada');
+      try {
+        const parsed = JSON.parse(salvo) as {
+          eliminacaoPrevistaEm?: string;
+          prazoDias?: number | string;
+        };
+        queueMicrotask(() => {
+          if (parsed.eliminacaoPrevistaEm) {
+            setEliminacaoPrevistaEm(parsed.eliminacaoPrevistaEm);
+          }
+          if (parsed.prazoDias) {
+            setPrazoDias(String(parsed.prazoDias));
+          }
+        });
+      } catch {
+        // Fallback seguro para 90 dias.
+      }
+    }
+  }, []);
+
+  const dataFormatada = formatarDataBr(eliminacaoPrevistaEm);
 
   return (
     <div className="mx-auto w-full max-w-[760px] px-4 py-12 sm:px-6">
@@ -28,9 +72,7 @@ export default async function Page({
         <p className="mt-4 text-sm leading-6 text-muted-foreground">
           A eliminação ou anonimização está prevista para{' '}
           <strong>
-            {dataValida
-              ? dataValida.toLocaleDateString('pt-BR')
-              : `após ${query.prazoDias ?? '90'} dias`}
+            {dataFormatada ? dataFormatada : `após ${prazoDias} dias`}
           </strong>
           . Durante o prazo, você pode solicitar reativação se a eliminação
           ainda não tiver começado.

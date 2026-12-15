@@ -4,8 +4,14 @@ import { expect, it, vi } from 'vitest';
 
 import type { MinhaConta } from '@/types/api/autenticacao';
 
-const { useSessaoMock } = vi.hoisted(() => ({ useSessaoMock: vi.fn() }));
+const { useSessaoMock, replaceMock } = vi.hoisted(() => ({
+  useSessaoMock: vi.fn(),
+  replaceMock: vi.fn(),
+}));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: replaceMock }),
+}));
 vi.mock('@/hooks/use-sessao', () => ({
   useSessao: () => useSessaoMock(),
 }));
@@ -94,4 +100,36 @@ it('normaliza fotoUrl relativa sem /media/ para a origem da API', () => {
     if (original === undefined) delete process.env['NEXT_PUBLIC_API_URL'];
     else process.env['NEXT_PUBLIC_API_URL'] = original;
   }
+});
+
+it('formata dataNascimento em DD/MM/YYYY e exibe botão Sair', () => {
+  const minhaConta: MinhaConta = {
+    id: 'conta-3',
+    nome: 'Carlos Pereira',
+    nomeUsuario: 'carlosp',
+    email: 'carlos@campolivre.test',
+    emailPendente: null,
+    emailConfirmado: true,
+    telefone: null,
+    cpf: null,
+    rg: { numero: null, orgaoExpedidor: null, uf: null },
+    dataNascimento: '1992-07-15',
+    idade: 33,
+    municipio: null,
+    fotoUrl: null,
+    biografia: null,
+    posicaoPrincipal: null,
+    status: 'ATIVA',
+    organizadorHabilitado: false,
+    administrador: false,
+    criadoEm: '2026-01-01T00:00:00.000Z',
+    atualizadoEm: '2026-01-01T00:00:00.000Z',
+  };
+  useSessaoMock.mockReturnValue({ session: { minhaConta }, signOut: vi.fn() });
+
+  render(<TelaMinhaConta />);
+
+  expect(screen.getByText('15/07/1992')).toBeVisible();
+  expect(screen.getByText('Ativa')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Sair da conta' })).toBeVisible();
 });

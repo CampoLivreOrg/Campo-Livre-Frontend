@@ -104,7 +104,7 @@ export function TelaOrganizadoresPrefeitura() {
 
   async function buscarPessoa(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const email = emailBusca.trim();
+    const email = emailBusca.trim().toLowerCase();
     if (!email) return;
     setBuscando(true);
     setMensagemConvite(null);
@@ -225,16 +225,38 @@ export function TelaOrganizadoresPrefeitura() {
     if (estado.status !== 'pronto' || !membroEmTransferencia) return;
     setProcessandoAcao(true);
     try {
+      const membroDestinoId = membroEmTransferencia.membroId;
       await executarAutenticado((accessToken) =>
         gestaoApi.transferirResponsabilidade(
           estado.prefeitura.prefeitura.id,
-          membroEmTransferencia.membroId,
+          membroDestinoId,
           accessToken,
         ),
       );
-      await executarAutenticado((accessToken) =>
+      const prefeiturasAtualizadas = await executarAutenticado((accessToken) =>
         api.listarMinhasPrefeituras(accessToken, 1, 100),
       );
+      const vinculoAtualizado = prefeiturasAtualizadas.itens.find(
+        (item) => item.prefeitura.id === estado.prefeitura.prefeitura.id,
+      );
+      const funcionariosAtualizados: FuncionarioPrefeitura[] =
+        estado.funcionarios.map((funcionario) => {
+          if (funcionario.membroId === membroDestinoId) {
+            return { ...funcionario, papel: 'RESPONSAVEL' };
+          }
+          if (funcionario.papel === 'RESPONSAVEL') {
+            return { ...funcionario, papel: 'MEMBRO' };
+          }
+          return funcionario;
+        });
+      setEstado({
+        ...estado,
+        prefeitura: vinculoAtualizado ?? {
+          ...estado.prefeitura,
+          papel: 'MEMBRO',
+        },
+        funcionarios: funcionariosAtualizados,
+      });
       setMembroEmTransferencia(null);
       setMensagemConvite('Responsabilidade transferida.');
     } catch {
@@ -272,6 +294,14 @@ export function TelaOrganizadoresPrefeitura() {
       {estado.status === 'pronto' ? (
         <div className="space-y-8">
           <Secao title="Convidar funcionário">
+            {estado.prefeitura.papel !== 'RESPONSAVEL' ? (
+              <p
+                role="status"
+                className="mb-3 rounded-md border border-border bg-card px-4 py-3 text-sm text-muted-foreground"
+              >
+                Sua conta agora atua como membro institucional desta Prefeitura.
+              </p>
+            ) : null}
             <form className="space-y-3" onSubmit={buscarPessoa}>
               <label
                 className="block text-sm font-medium text-foreground"
@@ -345,7 +375,8 @@ export function TelaOrganizadoresPrefeitura() {
                         : 'Membro institucional'}
                     </p>
                   </div>
-                  {funcionario.papel === 'MEMBRO' ? (
+                  {estado.prefeitura.papel === 'RESPONSAVEL' &&
+                  funcionario.papel === 'MEMBRO' ? (
                     <div className="flex flex-wrap gap-2">
                       <Button
                         variant="campoOutline"
@@ -381,6 +412,13 @@ export function TelaOrganizadoresPrefeitura() {
             </div>
             {membroEmRemocao ? (
               <div className="mt-4 border-t border-border pt-4">
+                <p className="mb-3 text-sm text-muted-foreground">
+                  Você está prestes a encerrar o vínculo institucional de{' '}
+                  <strong className="text-foreground">
+                    {membroEmRemocao.nome}
+                  </strong>
+                  . Informe o motivo obrigatório para confirmar.
+                </p>
                 <label
                   htmlFor="motivo-remocao"
                   className="block text-sm font-medium"
@@ -393,14 +431,26 @@ export function TelaOrganizadoresPrefeitura() {
                   onChange={(event) => setMotivoRemocao(event.target.value)}
                   className="mt-2 min-h-24 w-full rounded-md border border-border bg-background p-3 text-sm"
                 />
-                <Button
-                  className="mt-3"
-                  tone="danger"
-                  disabled={!motivoRemocao.trim() || processandoAcao}
-                  onClick={() => void confirmarRemocao()}
-                >
-                  Confirmar remoção
-                </Button>
+                <div className="mt-3 flex flex-wrap gap-3">
+                  <Button
+                    tone="danger"
+                    disabled={!motivoRemocao.trim() || processandoAcao}
+                    onClick={() => void confirmarRemocao()}
+                  >
+                    {processandoAcao ? 'Removendo…' : 'Confirmar remoção'}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="campoOutline"
+                    disabled={processandoAcao}
+                    onClick={() => {
+                      setMembroEmRemocao(null);
+                      setMotivoRemocao('');
+                    }}
+                  >
+                    Cancelar
+                  </Button>
+                </div>
               </div>
             ) : null}
             {membroEmTransferencia ? (
@@ -410,14 +460,25 @@ export function TelaOrganizadoresPrefeitura() {
                   <strong>{membroEmTransferencia.nome}</strong>. Sua conta
                   passará a ser membro institucional.
                 </p>
-                <Button
-                  className="mt-3"
-                  tone="danger"
-                  disabled={processandoAcao}
-                  onClick={() => void confirmarTransferencia()}
-                >
-                  Confirmar transferência
-                </Button>
+                <div className="mt-3 flex flex-wrap gap-3">
+                  <Button
+                    tone="danger"
+                    disabled={processandoAcao}
+                    onClick={() => void confirmarTransferencia()}
+                  >
+                    {processandoAcao
+                      ? 'Transferindo…'
+                      : 'Confirmar transferência'}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="campoOutline"
+                    disabled={processandoAcao}
+                    onClick={() => setMembroEmTransferencia(null)}
+                  >
+                    Cancelar
+                  </Button>
+                </div>
               </div>
             ) : null}
           </Secao>

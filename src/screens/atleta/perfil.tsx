@@ -1,13 +1,21 @@
 'use client';
 
-import { Award, Trophy } from 'lucide-react';
+import { Award, LogOut, Trophy } from 'lucide-react';
 import Link from 'next/link';
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 
 import { CabecalhoPagina } from '@/components/layout/cabecalho-pagina';
 import { CampoFormulario } from '@/components/layout/campo-formulario';
 import { CartaoFormulario } from '@/components/layout/cartao-formulario';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useAutenticacaoApi } from '@/contexts/autenticacao-api';
@@ -205,7 +213,7 @@ function EditorPerfil({
 }) {
   const api = useAutenticacaoApi();
   const municipiosApi = useMunicipiosApi();
-  const { executarAutenticado, recarregarMinhaConta } = useSessao();
+  const { executarAutenticado, recarregarMinhaConta, signOut } = useSessao();
   const municipio = conta.municipio
     ? `${conta.municipio.nome}/${conta.municipio.uf}`
     : 'Município não informado';
@@ -217,13 +225,29 @@ function EditorPerfil({
   const [municipios, setMunicipios] = useState<Municipio[]>([]);
   const [municipioId, setMunicipioId] = useState(conta.municipio?.id ?? '');
   const [arquivo, setArquivo] = useState<File | null>(null);
+  const previaFotoUrl = useMemo(
+    () => (arquivo ? URL.createObjectURL(arquivo) : null),
+    [arquivo],
+  );
+  const [dialogRemoverFoto, setDialogRemoverFoto] = useState(false);
+  const [saindoConta, setSaindoConta] = useState(false);
   const [ocupado, setOcupado] = useState(false);
-  const [mensagem, setMensagem] = useState<string | null>(null);
+  const [sucesso, setSucesso] = useState('');
+  const [erro, setErro] = useState('');
+  const inputFotoRef = useRef<HTMLInputElement | null>(null);
   const fotoUrl = normalizarUrlMidia(conta.fotoUrl);
+  const imagemFotoExibida = previaFotoUrl ?? fotoUrl;
   const titulos =
     atletaPublico?.campeonatos.filter(
       (participacao) => participacao.resultado === 'Campeão',
     ) ?? [];
+
+  useEffect(() => {
+    if (!previaFotoUrl) return;
+    return () => {
+      URL.revokeObjectURL(previaFotoUrl);
+    };
+  }, [previaFotoUrl]);
 
   useEffect(() => {
     void municipiosApi
@@ -237,7 +261,8 @@ function EditorPerfil({
   async function salvar(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setOcupado(true);
-    setMensagem(null);
+    setSucesso('');
+    setErro('');
     try {
       await executarAutenticado((accessToken) =>
         api.atualizarMinhaConta(accessToken, {
@@ -248,46 +273,79 @@ function EditorPerfil({
         }),
       );
       await recarregarMinhaConta();
-      setMensagem('Perfil básico atualizado.');
+      setSucesso('Perfil básico atualizado.');
     } catch {
-      setMensagem('Não foi possível atualizar o perfil. Revise os campos.');
+      setErro('Não foi possível atualizar o perfil. Revise os campos.');
     } finally {
       setOcupado(false);
     }
+  }
+
+  function selecionarArquivoFoto(file: File | null) {
+    setErro('');
+    setSucesso('');
+    if (!file) {
+      setArquivo(null);
+      return;
+    }
+    if (
+      !['image/png', 'image/jpeg', 'image/webp'].includes(file.type) ||
+      file.size > 2 * 1024 * 1024
+    ) {
+      setArquivo(null);
+      setErro('Escolha uma foto PNG, JPEG ou WebP de até 2 MB.');
+      return;
+    }
+    setArquivo(file);
   }
 
   async function enviarFoto(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!arquivo) return;
     setOcupado(true);
-    setMensagem(null);
+    setSucesso('');
+    setErro('');
     try {
       await executarAutenticado((accessToken) =>
         api.enviarFotoMinhaConta(accessToken, arquivo),
       );
       await recarregarMinhaConta();
       setArquivo(null);
-      setMensagem('Foto atualizada.');
+      if (inputFotoRef.current) inputFotoRef.current.value = '';
+      setSucesso('Foto atualizada.');
     } catch {
-      setMensagem('Não foi possível processar a foto selecionada.');
+      setErro('Não foi possível processar a foto selecionada.');
     } finally {
       setOcupado(false);
     }
   }
 
-  async function removerFoto() {
+  async function confirmarRemocaoFoto() {
     setOcupado(true);
-    setMensagem(null);
+    setSucesso('');
+    setErro('');
     try {
       await executarAutenticado((accessToken) =>
         api.removerFotoMinhaConta(accessToken),
       );
       await recarregarMinhaConta();
-      setMensagem('Foto removida.');
+      setDialogRemoverFoto(false);
+      setSucesso('Foto removida.');
     } catch {
-      setMensagem('Não foi possível remover a foto.');
+      setDialogRemoverFoto(false);
+      setErro('Não foi possível remover a foto.');
     } finally {
       setOcupado(false);
+    }
+  }
+
+  async function sairDaConta() {
+    if (!signOut) return;
+    setSaindoConta(true);
+    try {
+      await signOut();
+    } finally {
+      setSaindoConta(false);
     }
   }
 
@@ -297,9 +355,20 @@ function EditorPerfil({
         title="Perfil básico"
         subtitle={`@${conta.nomeUsuario} · ${municipio}`}
         actions={
-          <Button variant="campoOutline" asChild>
-            <Link href="/minha-conta">Dados privados e segurança</Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="campoOutline" asChild>
+              <Link href="/minha-conta">Dados privados e segurança</Link>
+            </Button>
+            <Button
+              type="button"
+              variant="campoOutline"
+              disabled={saindoConta}
+              onClick={() => void sairDaConta()}
+            >
+              <LogOut className="mr-2 h-4 w-4" aria-hidden="true" />
+              {saindoConta ? 'Saindo...' : 'Sair da conta'}
+            </Button>
+          </div>
         }
       />
 
@@ -439,24 +508,33 @@ function EditorPerfil({
           </div>
           <CampoFormulario label="Arquivo da foto" htmlFor="foto-perfil">
             <Input
+              ref={inputFotoRef}
               id="foto-perfil"
               type="file"
               accept="image/png,image/jpeg,image/webp"
-              onChange={(event) => setArquivo(event.target.files?.[0] ?? null)}
+              onChange={(event) =>
+                selecionarArquivoFoto(event.target.files?.[0] ?? null)
+              }
             />
           </CampoFormulario>
           <div className="flex items-center gap-3">
-            {fotoUrl ? (
+            {imagemFotoExibida ? (
               <img
-                src={fotoUrl}
-                alt={`Foto de ${conta.nome}`}
-                className="h-14 w-14 rounded-md border border-border object-cover"
+                src={imagemFotoExibida}
+                alt={
+                  previaFotoUrl
+                    ? `Prévia da nova foto de ${conta.nome}`
+                    : `Foto de ${conta.nome}`
+                }
+                className="h-16 w-16 rounded-md border border-border object-cover"
               />
             ) : null}
             <p className="text-sm text-muted-foreground">
-              {fotoUrl
-                ? 'Sua conta possui uma foto pública cadastrada.'
-                : 'Sua conta está sem foto pública cadastrada.'}
+              {previaFotoUrl
+                ? 'Prévia da nova foto selecionada. Clique em "Enviar foto" para salvar.'
+                : fotoUrl
+                  ? 'Sua conta possui uma foto pública cadastrada.'
+                  : 'Sua conta está sem foto pública cadastrada.'}
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
@@ -467,11 +545,29 @@ function EditorPerfil({
             >
               Enviar foto
             </Button>
+            {arquivo ? (
+              <Button
+                type="button"
+                variant="campoOutline"
+                disabled={ocupado}
+                onClick={() => {
+                  setArquivo(null);
+                  setErro('');
+                  if (inputFotoRef.current) inputFotoRef.current.value = '';
+                }}
+              >
+                Descartar prévia
+              </Button>
+            ) : null}
             <Button
               type="button"
               variant="campoOutline"
               disabled={ocupado || !conta.fotoUrl}
-              onClick={() => void removerFoto()}
+              onClick={() => {
+                setErro('');
+                setSucesso('');
+                setDialogRemoverFoto(true);
+              }}
             >
               Remover foto
             </Button>
@@ -479,11 +575,45 @@ function EditorPerfil({
         </CartaoFormulario>
       </form>
 
-      {mensagem ? (
-        <p role="status" className="mt-4 text-sm">
-          {mensagem}
+      {sucesso ? (
+        <p role="status" className="mt-4 text-sm font-semibold text-green-dark">
+          {sucesso}
         </p>
       ) : null}
+      {erro ? (
+        <p role="alert" className="mt-4 text-sm text-danger">
+          {erro}
+        </p>
+      ) : null}
+
+      <Dialog open={dialogRemoverFoto} onOpenChange={setDialogRemoverFoto}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Remover foto pública</DialogTitle>
+            <DialogDescription>
+              Ao confirmar, sua foto pública será removida do perfil.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="campoOutline"
+              disabled={ocupado}
+              onClick={() => setDialogRemoverFoto(false)}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              variant="campo"
+              disabled={ocupado}
+              onClick={() => void confirmarRemocaoFoto()}
+            >
+              {ocupado ? 'Removendo...' : 'Confirmar remoção'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <div className="mt-6 flex flex-wrap gap-4 text-sm font-semibold">
         <Link

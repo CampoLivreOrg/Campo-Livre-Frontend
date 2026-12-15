@@ -31,27 +31,35 @@ function mensagemErro(error: unknown): string {
   if (error.problem.status === 404) {
     return 'Convite não encontrado ou inválido.';
   }
-  if (error.problem.status === 409) {
-    return 'Este convite não está mais pendente ou o campeonato encerrou inscrições.';
+  if (error.problem.status === 410) {
+    return 'O prazo deste convite expirou e ele não pode mais ser respondido.';
   }
-  return (
-    error.problem.detail ??
-    'Não foi possível responder ao convite de campeonato.'
-  );
+  if (error.problem.status === 409) {
+    return 'Este convite já foi respondido ou o campeonato encerrou o período de inscrições.';
+  }
+  if (
+    error.problem.detail &&
+    !/^[A-Z0-9_]+$/.test(error.problem.detail.trim())
+  ) {
+    return error.problem.detail;
+  }
+  return 'Não foi possível responder ao convite de campeonato.';
 }
 
 export function TelaResponderConviteCampeonato() {
   const { token } = useParams<{ token: string }>();
   const api = useCampeonatosApi();
   const { executarAutenticado } = useSessao();
-  const [acao, setAcao] = useState<Acao | null>(null);
+  const [acao, setAcao] = useState<Acao>('ACEITAR');
+  const [dialogAberto, setDialogAberto] = useState(false);
   const [processando, setProcessando] = useState(false);
   const [erro, setErro] = useState('');
+  const [jaEncerrado, setJaEncerrado] = useState(false);
   const [aceite, setAceite] = useState<AceiteConviteCampeonato | null>(null);
   const [recusado, setRecusado] = useState(false);
 
   async function confirmar() {
-    if (!acao) return;
+    if (!dialogAberto) return;
     setProcessando(true);
     setErro('');
     try {
@@ -66,10 +74,16 @@ export function TelaResponderConviteCampeonato() {
         );
         setRecusado(true);
       }
-      setAcao(null);
+      setDialogAberto(false);
     } catch (error) {
       setErro(mensagemErro(error));
-      setAcao(null);
+      if (
+        error instanceof ErroApi &&
+        (error.problem.status === 409 || error.problem.status === 410)
+      ) {
+        setJaEncerrado(true);
+      }
+      setDialogAberto(false);
     } finally {
       setProcessando(false);
     }
@@ -90,14 +104,19 @@ export function TelaResponderConviteCampeonato() {
               {aceite.ordemInscricao}).
             </p>
             <p className="text-sm text-muted-foreground">
-              Agora você pode compor o elenco do seu time enquanto o campeonato
-              estiver em período de inscrições.
+              Agora você pode definir os atletas do seu time que participarão
+              deste campeonato enquanto as inscrições estiverem abertas.
             </p>
             <div className="flex flex-wrap gap-3">
               <Button asChild variant="campo">
-                <Link href={`/atleta/time/${aceite.timeId}`}>
-                  Gerenciar meu time
+                <Link
+                  href={`/atleta/time/${aceite.timeId}#campeonatos-do-time`}
+                >
+                  Definir elenco do campeonato
                 </Link>
+              </Button>
+              <Button asChild variant="campoOutline">
+                <Link href="/atleta/campeonatos">Meus campeonatos</Link>
               </Button>
               <Button asChild variant="campoOutline">
                 <Link href="/atleta/time/buscar">Ver times e convites</Link>
@@ -115,6 +134,24 @@ export function TelaResponderConviteCampeonato() {
               </Link>
             </Button>
           </div>
+        ) : jaEncerrado ? (
+          <div className="space-y-4">
+            <p role="alert" className="text-sm font-medium text-danger">
+              {erro}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              Se você já aceitou este convite anteriormente, gerencie o elenco
+              pelo painel do seu time ou em Meus campeonatos.
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <Button asChild variant="campo">
+                <Link href="/atleta/campeonatos">Abrir meus campeonatos</Link>
+              </Button>
+              <Button asChild variant="campoOutline">
+                <Link href="/atleta/time/buscar">Ver times e convites</Link>
+              </Button>
+            </div>
+          </div>
         ) : (
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">
@@ -126,7 +163,10 @@ export function TelaResponderConviteCampeonato() {
                 type="button"
                 variant="campo"
                 disabled={processando}
-                onClick={() => setAcao('ACEITAR')}
+                onClick={() => {
+                  setAcao('ACEITAR');
+                  setDialogAberto(true);
+                }}
               >
                 Aceitar convite
               </Button>
@@ -134,7 +174,10 @@ export function TelaResponderConviteCampeonato() {
                 type="button"
                 variant="campoOutline"
                 disabled={processando}
-                onClick={() => setAcao('RECUSAR')}
+                onClick={() => {
+                  setAcao('RECUSAR');
+                  setDialogAberto(true);
+                }}
               >
                 Recusar convite
               </Button>
@@ -142,7 +185,7 @@ export function TelaResponderConviteCampeonato() {
           </div>
         )}
 
-        {erro ? (
+        {erro && !jaEncerrado ? (
           <p role="alert" className="mt-4 text-sm text-danger">
             {erro}
           </p>
@@ -150,8 +193,8 @@ export function TelaResponderConviteCampeonato() {
       </section>
 
       <Dialog
-        open={Boolean(acao)}
-        onOpenChange={(open) => !open && setAcao(null)}
+        open={dialogAberto}
+        onOpenChange={(open) => !open && setDialogAberto(false)}
       >
         <DialogContent>
           <DialogHeader>
@@ -171,7 +214,7 @@ export function TelaResponderConviteCampeonato() {
               type="button"
               variant="campoOutline"
               disabled={processando}
-              onClick={() => setAcao(null)}
+              onClick={() => setDialogAberto(false)}
             >
               Voltar
             </Button>

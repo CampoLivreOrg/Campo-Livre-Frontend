@@ -367,7 +367,7 @@ function ConvitesCampeonatoIntegrado() {
           Nenhum convite de campeonato recebido pelos times que você capitaneia.
         </p>
       ) : null}
-      {itens.map(({ timeNome, convite }) => (
+      {itens.map(({ timeId, timeNome, convite }) => (
         <article
           key={convite.conviteId}
           className="border-l-2 border-green-mid bg-card py-3 pl-4"
@@ -388,6 +388,15 @@ function ConvitesCampeonatoIntegrado() {
               Abra o link único recebido por e-mail ou informe o token abaixo
               para aceitar ou recusar este convite.
             </p>
+          ) : null}
+          {convite.status === 'ACEITO' ? (
+            <div className="mt-3">
+              <Button size="sm" variant="campoOutline" asChild>
+                <Link href={`/atleta/time/${timeId}#campeonatos-do-time`}>
+                  Definir elenco do campeonato
+                </Link>
+              </Button>
+            </div>
           ) : null}
         </article>
       ))}
