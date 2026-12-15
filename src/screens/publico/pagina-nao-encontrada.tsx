@@ -12,9 +12,14 @@ export function TelaPaginaNaoEncontrada() {
       title="Página não encontrada"
       description="A página que você está procurando não existe ou foi movida."
       actions={
-        <Button variant="campo" asChild>
-          <Link href="/login">Voltar ao acesso</Link>
-        </Button>
+        <>
+          <Button variant="campo" asChild>
+            <Link href="/">Voltar ao início</Link>
+          </Button>
+          <Button variant="campoOutline" asChild>
+            <Link href="/login">Acessar minha conta</Link>
+          </Button>
+        </>
       }
     />
   );
