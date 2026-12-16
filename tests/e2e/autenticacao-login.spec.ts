@@ -32,7 +32,6 @@ test('login mantém credenciais somente em memória e abre a conta privada', asy
     page.getByRole('heading', { name: 'Minha conta' }),
   ).toBeVisible();
   await expect(page.getByText('•••••••••11')).toBeVisible();
-  await expect(page.getByText('•••••••11 · SSP/SP')).toBeVisible();
   expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
   expect(await page.evaluate(() => localStorage.length)).toBe(0);
 });

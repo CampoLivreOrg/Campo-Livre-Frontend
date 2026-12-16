@@ -17,7 +17,6 @@ const account: MinhaConta = {
   emailConfirmado: true,
   telefone: null,
   cpf: '00000000000',
-  rg: { numero: '000000000', orgaoExpedidor: 'SSP', uf: 'SP' },
   dataNascimento: '1997-01-01',
   idade: 29,
   municipio: { id: 'municipio-franca', nome: 'Franca', uf: 'SP' },
@@ -270,7 +269,6 @@ describe('ProvedorSessao', () => {
     const accountNullable: MinhaConta = {
       ...account,
       cpf: null,
-      rg: { numero: null, orgaoExpedidor: null, uf: null },
       dataNascimento: null,
       idade: null,
       municipio: null,

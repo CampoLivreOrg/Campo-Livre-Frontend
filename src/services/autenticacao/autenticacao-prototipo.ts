@@ -35,7 +35,6 @@ function criarContaPrototipo(input: {
   nomeUsuario: string;
   email: string;
   cpf: string;
-  rgNumero: string;
   nascimento: string;
   idade: number;
   organizadorHabilitado?: boolean;
@@ -49,11 +48,6 @@ function criarContaPrototipo(input: {
     emailConfirmado: true,
     telefone: null,
     cpf: input.cpf,
-    rg: {
-      numero: input.rgNumero,
-      orgaoExpedidor: 'SSP',
-      uf: 'SP',
-    },
     dataNascimento: input.nascimento,
     idade: input.idade,
     municipio: { id: 'municipio-franca', nome: 'Franca', uf: 'SP' },
@@ -75,7 +69,6 @@ const contas: Record<string, MinhaConta> = {
     nomeUsuario: 'marcosoliveira',
     email: 'pessoa@campolivre.test',
     cpf: '00000000000',
-    rgNumero: '000000000',
     nascimento: '1995-05-10',
     idade: 31,
     organizadorHabilitado: true,
@@ -86,7 +79,6 @@ const contas: Record<string, MinhaConta> = {
     nomeUsuario: 'lucasferreira',
     email: 'sem-time@campolivre.test',
     cpf: '11111111111',
-    rgNumero: '111111111',
     nascimento: '1998-08-20',
     idade: 28,
   }),
@@ -96,7 +88,6 @@ const contas: Record<string, MinhaConta> = {
     nomeUsuario: 'diegosouza',
     email: 'atleta@campolivre.test',
     cpf: '66666666666',
-    rgNumero: '666666666',
     nascimento: '1999-06-12',
     idade: 27,
   }),
@@ -106,7 +97,6 @@ const contas: Record<string, MinhaConta> = {
     nomeUsuario: 'henriquealves',
     email: 'capitao2@campolivre.test',
     cpf: '77777777777',
-    rgNumero: '777777777',
     nascimento: '1994-07-18',
     idade: 32,
   }),
@@ -116,7 +106,6 @@ const contas: Record<string, MinhaConta> = {
     nomeUsuario: 'rafaellima',
     email: 'atleta-cancelado@campolivre.test',
     cpf: '44444444444',
-    rgNumero: '444444444',
     nascimento: '1997-03-14',
     idade: 29,
   }),
@@ -126,7 +115,6 @@ const contas: Record<string, MinhaConta> = {
     nomeUsuario: 'julianalopes',
     email: 'colaborador@campolivre.test',
     cpf: '22222222222',
-    rgNumero: '222222222',
     nascimento: '1992-02-02',
     idade: 34,
     organizadorHabilitado: true,
@@ -137,7 +125,6 @@ const contas: Record<string, MinhaConta> = {
     nomeUsuario: 'gestoramunicipal',
     email: 'prefeitura@campolivre.test',
     cpf: '33333333333',
-    rgNumero: '333333333',
     nascimento: '1988-03-03',
     idade: 38,
   }),
@@ -424,7 +411,6 @@ export class AutenticacaoPrototipo implements AutenticacaoApi {
         nomeUsuario: 'contareativada',
         email,
         cpf: '55555555555',
-        rgNumero: '555555555',
         nascimento: '1990-05-05',
         idade: 36,
       });
@@ -545,13 +531,10 @@ export class AutenticacaoPrototipo implements AutenticacaoApi {
       nomeUsuario: input.nomeUsuario,
       email,
       cpf: input.cpf,
-      rgNumero: input.rgNumero,
       nascimento: input.dataNascimento,
       idade,
     });
     contas[email].telefone = input.telefone;
-    contas[email].rg.orgaoExpedidor = input.rgOrgaoExpedidor;
-    contas[email].rg.uf = input.rgUf;
     senhas[email] = input.senha;
     cadastrosPendentes.delete(token);
     tokensConfirmacaoEmailUtilizados.add(token);

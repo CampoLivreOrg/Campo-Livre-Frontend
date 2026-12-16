@@ -9,9 +9,6 @@ const cadastro: EntradaCadastro = {
   email: 'ana.nova@campolivre.test',
   telefone: null,
   cpf: '12345678901',
-  rgNumero: '123456789',
-  rgOrgaoExpedidor: 'SSP',
-  rgUf: 'SP',
   dataNascimento: '2000-01-01',
   municipioId: '00000000-0000-4000-8000-000000000001',
   senha: 'senha-segura',
@@ -174,9 +171,6 @@ describe('AutenticacaoPrototipo', () => {
       email: 'confirmacao@campolivre.test',
       telefone: null,
       cpf: '77777777777',
-      rgNumero: '777777777',
-      rgOrgaoExpedidor: 'SSP',
-      rgUf: 'SP',
       dataNascimento: '1990-01-01',
       municipioId: '00000000-0000-4000-8000-000000000001',
       senha: 'senha-mock',
@@ -198,7 +192,6 @@ describe('AutenticacaoPrototipo', () => {
       nomeUsuario: 'pessoamenorconsentimento',
       email: 'menor.consentimento@campolivre.test',
       cpf: '88888888888',
-      rgNumero: '888888888',
       dataNascimento: '2012-01-01',
     };
     const resposta = await api.cadastrar(menor);

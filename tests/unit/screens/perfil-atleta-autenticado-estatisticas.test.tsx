@@ -9,7 +9,6 @@ const contaMarcos = {
   nomeUsuario: 'marcosoliveira',
   email: 'pessoa@campolivre.test',
   cpf: '00000000000',
-  rg: { numero: '000000000', orgaoExpedidor: 'SSP', uf: 'SP' },
   dataNascimento: '1995-05-10',
   idade: 31,
   municipio: { id: 'municipio-franca', nome: 'Franca', uf: 'SP' },

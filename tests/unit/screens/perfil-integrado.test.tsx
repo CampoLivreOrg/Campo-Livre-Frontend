@@ -39,7 +39,6 @@ const conta = {
   nomeUsuario: 'gabriel',
   email: 'g@example.test',
   cpf: null,
-  rg: { numero: null, orgaoExpedidor: null, uf: null },
   dataNascimento: null,
   idade: null,
   municipio: { id: 'mun-franca', nome: 'Franca', uf: 'SP' },

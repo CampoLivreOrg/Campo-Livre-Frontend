@@ -38,11 +38,6 @@ export type MinhaConta = {
   emailConfirmado: boolean;
   telefone: string | null;
   cpf: string | null;
-  rg: {
-    numero: string | null;
-    orgaoExpedidor: string | null;
-    uf: string | null;
-  };
   dataNascimento: string | null;
   idade: number | null;
   municipio: {
@@ -90,9 +85,6 @@ export type EntradaCadastro = {
   email: string;
   telefone: string | null;
   cpf: string;
-  rgNumero: string;
-  rgOrgaoExpedidor: string;
-  rgUf: string;
   dataNascimento: string;
   municipioId: string;
   senha: string;

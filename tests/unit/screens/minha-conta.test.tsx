@@ -34,7 +34,6 @@ it('apresenta campos privados nullable sem quebrar a tela', () => {
     emailConfirmado: true,
     telefone: null,
     cpf: null,
-    rg: { numero: null, orgaoExpedidor: null, uf: null },
     dataNascimento: null,
     idade: null,
     municipio: null,
@@ -56,7 +55,7 @@ it('apresenta campos privados nullable sem quebrar a tela', () => {
   render(<TelaMinhaConta />);
 
   expect(screen.getByRole('heading', { name: 'Minha conta' })).toBeVisible();
-  expect(screen.getAllByText('Não informado')).toHaveLength(3);
+  expect(screen.getAllByText('Não informado')).toHaveLength(2);
   expect(
     screen.getByRole('link', { name: 'Convites de Prefeitura' }),
   ).toHaveAttribute('href', '/minha-conta/convites-prefeitura');
@@ -75,7 +74,6 @@ it('normaliza fotoUrl relativa sem /media/ para a origem da API', () => {
       emailConfirmado: true,
       telefone: null,
       cpf: null,
-      rg: { numero: null, orgaoExpedidor: null, uf: null },
       dataNascimento: null,
       idade: null,
       municipio: null,
@@ -112,7 +110,6 @@ it('formata dataNascimento em DD/MM/YYYY e exibe botão Sair', () => {
     emailConfirmado: true,
     telefone: null,
     cpf: null,
-    rg: { numero: null, orgaoExpedidor: null, uf: null },
     dataNascimento: '1992-07-15',
     idade: 33,
     municipio: null,

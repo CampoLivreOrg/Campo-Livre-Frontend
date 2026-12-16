@@ -29,9 +29,6 @@ test('cadastro novo confirma o e-mail antes de entrar sem vínculos automáticos
   await page.getByLabel('E-mail').fill('ana-e2e@campolivre.test');
   await page.getByLabel('Telefone (opcional)').fill('(16) 99999-9999');
   await page.getByLabel('CPF').fill('123.456.789-01');
-  await page.getByLabel('Número do RG').fill('12.345.678-9');
-  await page.getByLabel('Órgão expedidor').fill('SSP');
-  await page.getByLabel('UF do RG').selectOption('SP');
   await page.getByLabel('Data de nascimento').fill('2000-01-01');
   await page.getByLabel('Senha', { exact: true }).fill('Senha12!');
   await page.getByLabel('Confirmar senha').fill('Senha12!');

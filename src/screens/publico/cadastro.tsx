@@ -19,45 +19,12 @@ import type { RespostaCadastro } from '@/types/api/autenticacao';
 import type { Municipio } from '@/types/api/municipios';
 import { cn } from '@/utils/classes';
 
-const UFS_BRASIL = [
-  'AC',
-  'AL',
-  'AP',
-  'AM',
-  'BA',
-  'CE',
-  'DF',
-  'ES',
-  'GO',
-  'MA',
-  'MT',
-  'MS',
-  'MG',
-  'PA',
-  'PB',
-  'PR',
-  'PE',
-  'PI',
-  'RJ',
-  'RN',
-  'RS',
-  'RO',
-  'RR',
-  'SC',
-  'SP',
-  'SE',
-  'TO',
-] as const;
-
 const CAMPOS_CADASTRO = [
   'nome',
   'nomeUsuario',
   'email',
   'telefone',
   'cpf',
-  'rgNumero',
-  'rgOrgaoExpedidor',
-  'rgUf',
   'dataNascimento',
   'municipioId',
   'senha',
@@ -69,10 +36,6 @@ type CampoCadastro = (typeof CAMPOS_CADASTRO)[number];
 
 function somenteDigitos(value: string): string {
   return value.replace(/\D/g, '');
-}
-
-function normalizarRg(value: string): string {
-  return value.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
 }
 
 function formatarCpf(value: string): string {
@@ -117,7 +80,6 @@ function mensagemCadastro(error: unknown): string {
       EMAIL_INDISPONIVEL: 'Este e-mail não está disponível.',
       NOME_USUARIO_INDISPONIVEL: 'Este nome de usuário não está disponível.',
       CPF_INDISPONIVEL: 'Este CPF já está associado a uma conta.',
-      RG_INDISPONIVEL: 'Este RG já está associado a uma conta.',
       MUNICIPIO_NAO_ENCONTRADO: 'O município informado não está disponível.',
       MUNICIPIO_INATIVO: 'O município informado não está disponível.',
       TERMOS_NAO_ACEITOS: 'É necessário aceitar os termos de uso.',
@@ -142,8 +104,6 @@ function mapearErroApiParaCampos(
     mapeados.nomeUsuario = 'Este nome de usuário não está disponível.';
   } else if (codigo === 'CPF_INDISPONIVEL' && !mapeados.cpf) {
     mapeados.cpf = 'Este CPF já está associado a uma conta.';
-  } else if (codigo === 'RG_INDISPONIVEL' && !mapeados.rgNumero) {
-    mapeados.rgNumero = 'Este RG já está associado a uma conta.';
   } else if (
     (codigo === 'MUNICIPIO_NAO_ENCONTRADO' || codigo === 'MUNICIPIO_INATIVO') &&
     !mapeados.municipioId
@@ -174,7 +134,6 @@ export function TelaCadastro({
   const [municipioId, setMunicipioId] = useState('');
   const [cpf, setCpf] = useState('');
   const [telefone, setTelefone] = useState('');
-  const [rgUf, setRgUf] = useState('');
   const [carregandoMunicipios, setCarregandoMunicipios] = useState(true);
   const [erroMunicipios, setErroMunicipios] = useState<string | null>(null);
 
@@ -289,11 +248,6 @@ export function TelaCadastro({
             .toLowerCase();
           const telefoneDigitos = somenteDigitos(telefone);
           const cpfDigitos = somenteDigitos(cpf);
-          const rgNumero = normalizarRg(String(form.get('rgNumero') ?? ''));
-          const rgOrgaoExpedidor = String(
-            form.get('rgOrgaoExpedidor') ?? '',
-          ).trim();
-          const rgUfNormalizado = rgUf.trim().toUpperCase();
           const dataNascimento = String(form.get('dataNascimento') ?? '');
           const senha = String(form.get('senha') ?? '');
           const confirmacao = String(form.get('confirmarSenha') ?? '');
@@ -324,16 +278,6 @@ export function TelaCadastro({
           }
           if (cpfDigitos.length !== 11) {
             novosErros.cpf = 'Informe um CPF com 11 dígitos.';
-          }
-          if (rgNumero.length < 4 || rgNumero.length > 20) {
-            novosErros.rgNumero = 'Informe um número de RG válido.';
-          }
-          if (!rgOrgaoExpedidor) {
-            novosErros.rgOrgaoExpedidor =
-              'Informe o órgão expedidor (ex.: SSP).';
-          }
-          if (!/^[A-Z]{2}$/.test(rgUfNormalizado)) {
-            novosErros.rgUf = 'Selecione a UF do RG.';
           }
           if (!dataNascimento) {
             novosErros.dataNascimento = 'Informe sua data de nascimento.';
@@ -368,9 +312,6 @@ export function TelaCadastro({
               email,
               telefone: telefoneDigitos || null,
               cpf: cpfDigitos,
-              rgNumero,
-              rgOrgaoExpedidor,
-              rgUf: rgUfNormalizado,
               dataNascimento,
               municipioId,
               senha,
@@ -498,124 +439,33 @@ export function TelaCadastro({
           ) : null}
         </CampoFormulario>
 
-        <div className="grid gap-5 sm:grid-cols-2">
-          <CampoFormulario label="CPF" htmlFor="cpf-field">
-            <Input
-              id="cpf-field"
-              name="cpf"
-              inputMode="numeric"
-              placeholder="000.000.000-00"
-              maxLength={14}
-              value={cpf}
-              aria-invalid={Boolean(errosCampos.cpf)}
-              aria-describedby={errosCampos.cpf ? 'erro-cpf' : undefined}
-              className={errosCampos.cpf ? 'border-destructive' : undefined}
-              onChange={(event) => {
-                setCpf(formatarCpf(event.target.value));
-                limparErroCampo('cpf');
-              }}
-              required
-            />
-            {errosCampos.cpf ? (
-              <p
-                id="erro-cpf"
-                role="alert"
-                className="mt-1 text-xs text-destructive"
-              >
-                {errosCampos.cpf}
-              </p>
-            ) : null}
-          </CampoFormulario>
-
-          <CampoFormulario label="Número do RG" htmlFor="rg-field">
-            <Input
-              id="rg-field"
-              name="rgNumero"
-              placeholder="Ex.: 12.345.678-9"
-              maxLength={20}
-              aria-invalid={Boolean(errosCampos.rgNumero)}
-              aria-describedby={errosCampos.rgNumero ? 'erro-rg' : undefined}
-              className={
-                errosCampos.rgNumero ? 'border-destructive' : undefined
-              }
-              onChange={() => limparErroCampo('rgNumero')}
-              required
-            />
-            {errosCampos.rgNumero ? (
-              <p
-                id="erro-rg"
-                role="alert"
-                className="mt-1 text-xs text-destructive"
-              >
-                {errosCampos.rgNumero}
-              </p>
-            ) : null}
-          </CampoFormulario>
-        </div>
-
-        <div className="grid gap-5 sm:grid-cols-[1fr_6.5rem]">
-          <CampoFormulario label="Órgão expedidor" htmlFor="rg-orgao-field">
-            <Input
-              id="rg-orgao-field"
-              name="rgOrgaoExpedidor"
-              placeholder="SSP"
-              maxLength={20}
-              aria-invalid={Boolean(errosCampos.rgOrgaoExpedidor)}
-              aria-describedby={
-                errosCampos.rgOrgaoExpedidor ? 'erro-rg-orgao' : undefined
-              }
-              className={
-                errosCampos.rgOrgaoExpedidor ? 'border-destructive' : undefined
-              }
-              onChange={() => limparErroCampo('rgOrgaoExpedidor')}
-              required
-            />
-            {errosCampos.rgOrgaoExpedidor ? (
-              <p
-                id="erro-rg-orgao"
-                role="alert"
-                className="mt-1 text-xs text-destructive"
-              >
-                {errosCampos.rgOrgaoExpedidor}
-              </p>
-            ) : null}
-          </CampoFormulario>
-
-          <CampoFormulario label="UF do RG" htmlFor="rg-uf-field">
-            <select
-              id="rg-uf-field"
-              name="rgUf"
-              value={rgUf}
-              aria-invalid={Boolean(errosCampos.rgUf)}
-              aria-describedby={errosCampos.rgUf ? 'erro-rg-uf' : undefined}
-              className={cn(
-                'flex h-10 w-full rounded-md border border-input bg-background px-2.5 py-2 text-sm',
-                errosCampos.rgUf && 'border-destructive',
-              )}
-              onChange={(event) => {
-                setRgUf(event.target.value);
-                limparErroCampo('rgUf');
-              }}
-              required
+        <CampoFormulario label="CPF" htmlFor="cpf-field">
+          <Input
+            id="cpf-field"
+            name="cpf"
+            inputMode="numeric"
+            placeholder="000.000.000-00"
+            maxLength={14}
+            value={cpf}
+            aria-invalid={Boolean(errosCampos.cpf)}
+            aria-describedby={errosCampos.cpf ? 'erro-cpf' : undefined}
+            className={errosCampos.cpf ? 'border-destructive' : undefined}
+            onChange={(event) => {
+              setCpf(formatarCpf(event.target.value));
+              limparErroCampo('cpf');
+            }}
+            required
+          />
+          {errosCampos.cpf ? (
+            <p
+              id="erro-cpf"
+              role="alert"
+              className="mt-1 text-xs text-destructive"
             >
-              <option value="">UF</option>
-              {UFS_BRASIL.map((uf) => (
-                <option key={uf} value={uf}>
-                  {uf}
-                </option>
-              ))}
-            </select>
-            {errosCampos.rgUf ? (
-              <p
-                id="erro-rg-uf"
-                role="alert"
-                className="mt-1 text-xs text-destructive"
-              >
-                {errosCampos.rgUf}
-              </p>
-            ) : null}
-          </CampoFormulario>
-        </div>
+              {errosCampos.cpf}
+            </p>
+          ) : null}
+        </CampoFormulario>
 
         <CampoFormulario label="Data de nascimento" htmlFor="nascimento-field">
           <Input

@@ -60,9 +60,6 @@ describe('TelaCadastro', () => {
     preencherCampo('E-mail', ' ANA@EXEMPLO.COM ');
     preencherCampo('Telefone (opcional)', '(16) 99999-9999');
     preencherCampo('CPF', '123.456.789-01');
-    preencherCampo('Número do RG', '12.345.678-X');
-    preencherCampo('Órgão expedidor', 'SSP');
-    preencherCampo('UF do RG', 'SP');
     preencherCampo('Data de nascimento', '2000-01-01');
     preencherCampo('Município', 'municipio-franca');
     preencherCampo('Senha', 'Senha12!');
@@ -79,9 +76,6 @@ describe('TelaCadastro', () => {
         email: 'ana@exemplo.com',
         telefone: '16999999999',
         cpf: '12345678901',
-        rgNumero: '12345678X',
-        rgOrgaoExpedidor: 'SSP',
-        rgUf: 'SP',
         dataNascimento: '2000-01-01',
         municipioId: 'municipio-franca',
         senha: 'Senha12!',
@@ -134,9 +128,6 @@ describe('TelaCadastro', () => {
     preencherCampo('Nome de usuário', 'pessoamenor');
     preencherCampo('E-mail', 'menor@exemplo.com');
     preencherCampo('CPF', '123.456.789-01');
-    preencherCampo('Número do RG', '12.345.678-X');
-    preencherCampo('Órgão expedidor', 'SSP');
-    preencherCampo('UF do RG', 'SP');
     preencherCampo('Data de nascimento', '2012-01-01');
     preencherCampo('Município', 'municipio-franca');
     preencherCampo('Senha', 'Senha12!');

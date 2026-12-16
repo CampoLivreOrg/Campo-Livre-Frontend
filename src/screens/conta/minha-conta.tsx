@@ -34,19 +34,6 @@ function mascararDocumento(value: string | null, visibleEnd = 2) {
   return `${'•'.repeat(normalized.length - visibleEnd)}${normalized.slice(-visibleEnd)}`;
 }
 
-function apresentarRg(rg: {
-  numero: string | null;
-  orgaoExpedidor: string | null;
-  uf: string | null;
-}) {
-  const emissor = [rg.orgaoExpedidor, rg.uf].filter(Boolean).join('/');
-  const partes = [
-    rg.numero ? mascararDocumento(rg.numero) : null,
-    emissor,
-  ].filter(Boolean);
-  return partes.length ? partes.join(' · ') : 'Não informado';
-}
-
 export function TelaMinhaConta() {
   const router = useRouter();
   const { session, signOut } = useSessao();
@@ -115,14 +102,6 @@ export function TelaMinhaConta() {
                   </dt>
                   <dd className="mt-1 font-mono text-sm">
                     {mascararDocumento(session.minhaConta.cpf)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                    RG
-                  </dt>
-                  <dd className="mt-1 font-mono text-sm">
-                    {apresentarRg(session.minhaConta.rg)}
                   </dd>
                 </div>
                 <div>
