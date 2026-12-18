@@ -16,6 +16,7 @@ import { redirect, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { BotaoSair } from '@/components/autenticacao/botao-sair';
+import { CarregandoCampo } from '@/components/ui/animacoes-futebol';
 import { usePrefeiturasApi } from '@/contexts/prefeituras-api';
 import { useSessao } from '@/hooks/use-sessao';
 import { useTimesApi } from '@/contexts/times-api';
@@ -151,12 +152,10 @@ export function TelaMinhaArea() {
     (session && !session.prototipo && vinculosCarregadosSessao !== sessaoId)
   ) {
     return (
-      <p
-        className="px-4 py-10 text-center text-sm text-muted-foreground"
-        role="status"
-      >
-        Carregando sua conta e seus vínculos...
-      </p>
+      <CarregandoCampo
+        mensagem="Carregando sua conta e seus vínculos..."
+        className="py-10"
+      />
     );
   }
 

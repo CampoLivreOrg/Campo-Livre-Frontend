@@ -9,6 +9,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { BotaoSair } from '@/components/autenticacao/botao-sair';
 import { Iniciais } from '@/components/layout/iniciais';
+import { TransicaoPagina } from '@/components/ui/transicao-pagina';
 import { cn } from '@/utils/classes';
 
 export type ItemNavegacao = { label: string; to: string; icon: LucideIcon };
@@ -162,11 +163,11 @@ export function LayoutAreaAutenticada({
 
       <DialogPrimitive.Root open={menuOpen} onOpenChange={setMenuOpen}>
         <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="fixed inset-0 z-[70] bg-black/45 backdrop-blur-[2px] motion-reduce:backdrop-blur-none" />
+          <DialogPrimitive.Overlay className="cl-backdrop-entrada fixed inset-0 z-[70] bg-black/45 backdrop-blur-[2px] motion-reduce:backdrop-blur-none" />
           <DialogPrimitive.Content
             id="profile-sidebar"
             className={cn(
-              'campo-lines fixed inset-y-0 left-0 z-[71] flex h-full w-[min(88vw,360px)] flex-col overflow-hidden text-white shadow-2xl outline-none',
+              'cl-drawer-entrada campo-lines fixed inset-y-0 left-0 z-[71] flex h-full w-[min(88vw,360px)] flex-col overflow-hidden text-white shadow-2xl outline-none',
               drawerBackground,
             )}
             aria-label="Menu principal"
@@ -275,9 +276,9 @@ export function LayoutAreaAutenticada({
       </DialogPrimitive.Root>
 
       <main id="conteudo-principal" tabIndex={-1} className="outline-none">
-        <div className="mx-auto w-full max-w-[1380px] space-y-8 px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
+        <TransicaoPagina className="mx-auto w-full max-w-[1380px] space-y-8 px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
           {children}
-        </div>
+        </TransicaoPagina>
       </main>
     </div>
   );

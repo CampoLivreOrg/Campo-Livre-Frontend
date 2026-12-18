@@ -149,6 +149,10 @@
 }
 
 @layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
   * {
     border-color: var(--color-border);
   }
@@ -221,6 +225,55 @@
   }
 
   /* Motion system — Campo Editorial + Estádio Municipal */
+  .cl-pagina-entrada {
+    animation: cl-entrada-campo 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .cl-aba-entrada {
+    animation: cl-entrada-aba 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .cl-drawer-entrada {
+    animation: cl-drawer-esquerda 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .cl-drawer-entrada-direita {
+    animation: cl-drawer-direita 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .cl-backdrop-entrada {
+    animation: cl-backdrop-fade 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .cl-shimmer {
+    background-color: #efece2;
+    background-image: linear-gradient(
+      90deg,
+      #efece2 0%,
+      #f9f7f1 50%,
+      #efece2 100%
+    );
+    background-size: 200% 100%;
+    animation: cl-shimmer 1.4s ease-in-out infinite;
+  }
+
+  .cl-alerta-entrada {
+    animation: cl-entrada-alerta 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .cl-barra-navegacao {
+    background: linear-gradient(90deg, #173f2f 0%, #216447 78%, #f2c94c 100%);
+    transition:
+      width 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .cl-anel-carregando {
+    transform-origin: center;
+    animation: cl-bola-girando 900ms cubic-bezier(0.45, 0.15, 0.55, 0.85)
+      infinite;
+  }
+
   .cl-anim-entrada {
     animation: cl-entrada-campo 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
@@ -316,6 +369,70 @@
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes cl-entrada-aba {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cl-entrada-alerta {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cl-drawer-esquerda {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes cl-drawer-direita {
+  from {
+    transform: translateX(100%);
+  }
+
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes cl-backdrop-fade {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes cl-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+
+  100% {
+    background-position: -200% 0;
   }
 }
 
@@ -432,6 +549,19 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .cl-pagina-entrada,
+  .cl-aba-entrada,
+  .cl-drawer-entrada,
+  .cl-drawer-entrada-direita,
+  .cl-backdrop-entrada,
+  .cl-shimmer,
+  .cl-alerta-entrada,
+  .cl-barra-navegacao,
+  .cl-anel-carregando,
   .cl-anim-entrada,
   .cl-anim-stagger > *,
   .cl-anim-linha-giz,

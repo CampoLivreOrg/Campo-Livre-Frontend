@@ -24,86 +24,41 @@ export function CarregandoCampo({
         'cl-anim-entrada flex items-center text-foreground',
         compacto
           ? 'gap-3 rounded-md border border-border bg-card px-4 py-3 text-left'
-          : 'flex-col justify-center gap-3 px-6 py-8 text-center',
+          : 'flex-col justify-center gap-3.5 px-6 py-10 text-center',
         className,
       )}
     >
       <div
-        className={cn('relative shrink-0', compacto ? 'h-9 w-14' : 'h-14 w-24')}
+        className={cn('relative shrink-0', compacto ? 'h-7 w-7' : 'h-10 w-10')}
         aria-hidden="true"
       >
         <svg
-          viewBox="0 0 96 56"
+          viewBox="0 0 40 40"
           fill="none"
           className="h-full w-full"
           focusable="false"
         >
-          <rect
-            x="2"
-            y="6"
-            width="92"
-            height="44"
-            rx="4"
-            fill="#DFE8D9"
-            stroke="#216447"
-            strokeWidth="1.5"
-          />
-          <line
-            x1="48"
-            y1="6"
-            x2="48"
-            y2="50"
-            stroke="#173F2F"
-            strokeOpacity="0.4"
-            strokeWidth="1.25"
-          />
-          <circle
-            cx="48"
-            cy="28"
-            r="14"
-            stroke="#216447"
-            strokeWidth="1.5"
-            className="cl-circulo-central"
-          />
-          <g className="cl-bola-quicando">
-            <g className="cl-bola-girando">
-              <circle
-                cx="48"
-                cy="28"
-                r="7.5"
-                fill="#F5F1E6"
-                stroke="#173F2F"
-                strokeWidth="1.6"
-              />
-              <polygon
-                points="48,23.5 51.6,26.1 50.2,30.3 45.8,30.3 44.4,26.1"
-                fill="#173F2F"
-              />
-              <line
-                x1="48"
-                y1="20.5"
-                x2="48"
-                y2="23.5"
-                stroke="#173F2F"
-                strokeWidth="1.1"
-              />
-              <line
-                x1="54.6"
-                y1="25.2"
-                x2="51.6"
-                y2="26.1"
-                stroke="#173F2F"
-                strokeWidth="1.1"
-              />
-              <line
-                x1="41.4"
-                y1="25.2"
-                x2="44.4"
-                y2="26.1"
-                stroke="#173F2F"
-                strokeWidth="1.1"
-              />
-            </g>
+          <circle cx="20" cy="20" r="16" stroke="#DFE8D9" strokeWidth="2.5" />
+          <g className="cl-anel-carregando">
+            <circle
+              cx="20"
+              cy="20"
+              r="16"
+              stroke="#173F2F"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeDasharray="34 67"
+            />
+            <circle
+              cx="20"
+              cy="20"
+              r="16"
+              stroke="#F2C94C"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeDasharray="5 96"
+              strokeDashoffset="-40"
+            />
           </g>
         </svg>
       </div>
@@ -121,6 +76,71 @@ export function CarregandoCampo({
             {descricao}
           </p>
         ) : null}
+        {!compacto ? (
+          <div
+            aria-hidden="true"
+            className="cl-shimmer mx-auto mt-3 h-1 w-24 rounded-full"
+          />
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+export interface EsqueletoPaginaProps {
+  titulo?: string;
+  colunas?: 2 | 3 | 4;
+  className?: string;
+}
+
+const gradeEsqueleto: Record<
+  NonNullable<EsqueletoPaginaProps['colunas']>,
+  { classe: string; itens: number }
+> = {
+  2: { classe: 'grid-cols-1 sm:grid-cols-2', itens: 4 },
+  3: { classe: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3', itens: 6 },
+  4: { classe: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4', itens: 4 },
+};
+
+export function EsqueletoPagina({
+  titulo = 'Carregando página...',
+  colunas = 3,
+  className,
+}: EsqueletoPaginaProps) {
+  const grade = gradeEsqueleto[colunas];
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      aria-label={titulo}
+      className={cn('cl-pagina-entrada w-full space-y-6', className)}
+    >
+      <span className="sr-only">{titulo}</span>
+
+      <div aria-hidden="true" className="space-y-3 border-b border-border pb-5">
+        <div className="cl-shimmer h-3 w-28 rounded-sm" />
+        <div className="cl-shimmer h-8 w-64 max-w-full rounded-sm" />
+        <div className="cl-shimmer h-4 w-96 max-w-full rounded-sm" />
+      </div>
+
+      <div aria-hidden="true" className={cn('grid gap-4', grade.classe)}>
+        {Array.from({ length: grade.itens }).map((_, indice) => (
+          <div
+            key={indice}
+            className="space-y-3 rounded-md border border-border bg-card p-5"
+          >
+            <div className="cl-shimmer h-3 w-20 rounded-sm" />
+            <div className="cl-shimmer h-5 w-3/4 rounded-sm" />
+            <div className="space-y-2 pt-1">
+              <div className="cl-shimmer h-3.5 w-full rounded-sm" />
+              <div className="cl-shimmer h-3.5 w-5/6 rounded-sm" />
+            </div>
+            <div className="border-t border-border pt-3">
+              <div className="cl-shimmer h-3 w-24 rounded-sm" />
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );

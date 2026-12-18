@@ -8,6 +8,7 @@ const useSessaoMock = vi.fn();
 const pushMock = vi.fn();
 
 vi.mock('next/navigation', () => ({
+  usePathname: () => '/entrar',
   useRouter: () => ({ push: pushMock }),
 }));
 

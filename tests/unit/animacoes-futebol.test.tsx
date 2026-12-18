@@ -1,5 +1,11 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const mockPathname = vi.fn(() => '/');
+
+vi.mock('next/navigation', () => ({
+  usePathname: () => mockPathname(),
+}));
 
 import { CabecalhoPagina } from '@/components/layout/cabecalho-pagina';
 import { EstadoRecurso } from '@/components/layout/estado-recurso';
@@ -7,10 +13,13 @@ import { IndicadorSituacao } from '@/components/layout/indicador-situacao';
 import {
   BannerCelebracaoCampo,
   CarregandoCampo,
+  EsqueletoPagina,
   IndicadorEtapasCampeonato,
   LinhaCampoDecorativa,
   PlacarAnimado,
 } from '@/components/ui/animacoes-futebol';
+import { BarraProgressoNavegacao } from '@/components/ui/barra-progresso-navegacao';
+import { TransicaoPagina } from '@/components/ui/transicao-pagina';
 
 describe('animacoes-futebol', () => {
   it('renderiza CarregandoCampo com role status e mensagem acessível', () => {
@@ -152,4 +161,92 @@ describe('animacoes-futebol', () => {
     ).toBeInTheDocument();
     expect(container.querySelector('.cl-anim-linha-giz')).toBeInTheDocument();
   });
+
+  it('renderiza CarregandoCampo com anel editorial e barra shimmer no modo padrão', () => {
+    const { container } = render(
+      <CarregandoCampo mensagem="Carregando campeonatos..." />,
+    );
+
+    expect(container.querySelector('.cl-anel-carregando')).toBeInTheDocument();
+    expect(container.querySelector('.cl-shimmer')).toBeInTheDocument();
+  });
+
+  it('renderiza EsqueletoPagina com role status e blocos shimmer', () => {
+    const { container } = render(
+      <EsqueletoPagina titulo="Carregando campeonatos..." colunas={2} />,
+    );
+
+    const status = screen.getByRole('status', {
+      name: 'Carregando campeonatos...',
+    });
+    expect(status).toBeInTheDocument();
+    expect(container.querySelectorAll('.cl-shimmer').length).toBeGreaterThan(4);
+  });
+
+  it('aplica classe de transição de página em TransicaoPagina', () => {
+    mockPathname.mockReturnValue('/campeonatos');
+    const { container } = render(
+      <TransicaoPagina>
+        <p>Conteúdo da rota</p>
+      </TransicaoPagina>,
+    );
+
+    expect(screen.getByText('Conteúdo da rota')).toBeInTheDocument();
+    expect(container.querySelector('.cl-pagina-entrada')).toBeInTheDocument();
+  });
+
+  it('exibe e conclui BarraProgressoNavegacao ao navegar entre rotas internas', () => {
+    vi.useFakeTimers();
+    mockPathname.mockReturnValue('/campeonatos');
+
+    const { container, rerender } = render(
+      <div>
+        <BarraProgressoNavegacao />
+        <a href="/times">Times</a>
+        <a href="/campeonatos">Mesma rota</a>
+        <a href="/campos" target="_blank" rel="noreferrer">
+          Nova aba
+        </a>
+      </div>,
+    );
+
+    expect(
+      container.querySelector('.cl-barra-navegacao'),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('Mesma rota'));
+    expect(
+      container.querySelector('.cl-barra-navegacao'),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('Nova aba'));
+    expect(
+      container.querySelector('.cl-barra-navegacao'),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('Times'));
+    expect(container.querySelector('.cl-barra-navegacao')).toBeInTheDocument();
+
+    mockPathname.mockReturnValue('/times');
+    rerender(
+      <div>
+        <BarraProgressoNavegacao />
+        <a href="/times">Times</a>
+      </div>,
+    );
+
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(
+      container.querySelector('.cl-barra-navegacao'),
+    ).not.toBeInTheDocument();
+
+    vi.useRealTimers();
+  });
+});
+
+afterEach(() => {
+  mockPathname.mockReturnValue('/');
+  vi.useRealTimers();
 });

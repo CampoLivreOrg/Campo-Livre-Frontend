@@ -3,6 +3,7 @@ import Link from 'next/link';
 
 import { BotaoSairSessao } from '@/components/autenticacao/botao-sair';
 import { ControleAcessoAdministracao } from '@/components/layout/controle-acesso-administracao';
+import { TransicaoPagina } from '@/components/ui/transicao-pagina';
 
 export default function AdministracaoLayout({
   children,
@@ -47,7 +48,7 @@ export default function AdministracaoLayout({
             <BotaoSairSessao label="Sair" />
           </div>
         </header>
-        {children}
+        <TransicaoPagina>{children}</TransicaoPagina>
       </div>
     </ControleAcessoAdministracao>
   );

@@ -3,6 +3,8 @@
 import { MapPin } from 'lucide-react';
 import type { ReactNode } from 'react';
 
+import { TransicaoPagina } from '@/components/ui/transicao-pagina';
+
 export function LayoutAutenticacao({ children }: { children: ReactNode }) {
   return (
     <div className="campo-canvas min-h-screen bg-background lg:grid lg:grid-cols-[minmax(400px,0.88fr)_minmax(560px,1.12fr)]">
@@ -41,7 +43,9 @@ export function LayoutAutenticacao({ children }: { children: ReactNode }) {
       </aside>
 
       <main className="flex items-start justify-center bg-background px-6 py-10 sm:px-10 lg:min-h-screen lg:items-center lg:px-16 lg:py-14">
-        <div className="w-full max-w-md">{children}</div>
+        <TransicaoPagina className="w-full max-w-md">
+          {children}
+        </TransicaoPagina>
       </main>
     </div>
   );

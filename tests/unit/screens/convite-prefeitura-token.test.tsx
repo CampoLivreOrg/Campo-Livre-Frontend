@@ -16,7 +16,10 @@ const aceitarConvitePorToken = vi
 const recusarConvitePorToken = vi.fn().mockResolvedValue(undefined);
 const recarregarMinhaConta = vi.fn().mockResolvedValue({});
 
-vi.mock('next/navigation', () => ({ useParams: () => ({ token: 'token-1' }) }));
+vi.mock('next/navigation', () => ({
+  useParams: () => ({ token: 'token-1' }),
+  usePathname: () => '/convites/prefeitura/token-1',
+}));
 vi.mock('@/contexts/gestao-prefeituras-api', () => ({
   useGestaoPrefeiturasApi: () => ({
     consultarConvitePorToken,

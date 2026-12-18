@@ -36,10 +36,12 @@ export function EstadoRecurso(props: EstadoRecursoProps) {
   }
 
   const Icon = props.kind === 'error' ? AlertCircle : Inbox;
+  const animacao =
+    props.kind === 'error' ? 'cl-alerta-entrada' : 'cl-anim-entrada';
 
   return (
     <div
-      className="cl-anim-entrada rounded-md border border-dashed border-border bg-card px-6 py-10 text-center"
+      className={`${animacao} rounded-md border border-dashed border-border bg-card px-6 py-10 text-center`}
       role={props.kind === 'error' ? 'alert' : 'status'}
     >
       <Icon

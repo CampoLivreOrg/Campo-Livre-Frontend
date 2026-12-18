@@ -19,6 +19,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useRef, useState, type ReactNode } from 'react';
 
 import { BotaoSair } from '@/components/autenticacao/botao-sair';
+import { TransicaoPagina } from '@/components/ui/transicao-pagina';
 import { obterInicioSessao } from '@/services/autenticacao/navegacao-sessao';
 import { useSessao } from '@/hooks/use-sessao';
 import {
@@ -187,10 +188,10 @@ export function LayoutExploracao({ children }: { children: ReactNode }) {
         </header>
 
         <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="fixed inset-0 z-[70] bg-black/45 backdrop-blur-[2px] motion-reduce:backdrop-blur-none" />
+          <DialogPrimitive.Overlay className="cl-backdrop-entrada fixed inset-0 z-[70] bg-black/45 backdrop-blur-[2px] motion-reduce:backdrop-blur-none" />
           <DialogPrimitive.Content
             id="public-sidebar"
-            className="identidade-publica campo-lines fixed inset-y-0 left-0 z-[71] flex h-full w-[min(88vw,360px)] flex-col overflow-hidden bg-navy-dark text-white shadow-2xl focus:outline-none"
+            className="cl-drawer-entrada identidade-publica campo-lines fixed inset-y-0 left-0 z-[71] flex h-full w-[min(88vw,360px)] flex-col overflow-hidden bg-navy-dark text-white shadow-2xl focus:outline-none"
             aria-describedby={undefined}
             onOpenAutoFocus={(event) => {
               event.preventDefault();
@@ -283,7 +284,7 @@ export function LayoutExploracao({ children }: { children: ReactNode }) {
           id="conteudo-publico"
           className="min-h-[calc(100vh-4.5rem)] bg-background"
         >
-          {children}
+          <TransicaoPagina>{children}</TransicaoPagina>
         </main>
       </div>
     </DialogPrimitive.Root>

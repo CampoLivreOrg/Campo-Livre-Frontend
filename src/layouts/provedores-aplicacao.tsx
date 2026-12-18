@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 
+import { BarraProgressoNavegacao } from '@/components/ui/barra-progresso-navegacao';
 import type { ModoAplicacao } from '@/config/modo-aplicacao';
 import { ProvedorAdministracaoGlobalApi } from '@/contexts/administracao-global-api';
 import { ProvedorAutenticacaoApi } from '@/contexts/autenticacao-api';
@@ -206,6 +207,7 @@ export function ProvedoresAplicacao({
                                   api={apis.autenticacao}
                                   modo={modo === 'hibrido' ? 'prototipo' : modo}
                                 >
+                                  <BarraProgressoNavegacao />
                                   {children}
                                 </ProvedorSessao>
                               </ProvedorMonetizacaoApi>
