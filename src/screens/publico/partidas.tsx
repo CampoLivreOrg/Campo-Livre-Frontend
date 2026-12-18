@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 
 import { DestaquePagina } from '@/components/layout/destaque-pagina';
 import { EstadoRecurso } from '@/components/layout/estado-recurso';
+import { CarregandoCampo } from '@/components/ui/animacoes-futebol';
 import { Button } from '@/components/ui/button';
 import { useCampeonatosApi } from '@/contexts/campeonatos-api';
 import { usePartidasApi } from '@/contexts/partidas-api';
@@ -302,7 +303,9 @@ export function TelaPartidas() {
         </div>
       </section>
 
-      {carregando ? <p role="status">Carregando partidas...</p> : null}
+      {carregando ? (
+        <CarregandoCampo mensagem="Carregando partidas..." compacto />
+      ) : null}
       {falhou ? (
         <div className="space-y-4">
           <EstadoRecurso
@@ -330,7 +333,10 @@ export function TelaPartidas() {
         />
       ) : null}
       {resultado?.itens.length ? (
-        <div className="grid gap-4 xl:grid-cols-2">
+        <div
+          key={`${modo}-${campeonatoId}-${estado}-${pagina}`}
+          className="cl-aba-entrada cl-anim-stagger grid gap-4 xl:grid-cols-2"
+        >
           {resultado.itens.map((partida) => (
             <CartaoPartida
               key={partida.partidaId}

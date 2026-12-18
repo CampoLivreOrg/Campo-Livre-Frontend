@@ -7,7 +7,10 @@ import { useEffect, useState } from 'react';
 
 import { DestaquePagina } from '@/components/layout/destaque-pagina';
 import { EstadoRecurso } from '@/components/layout/estado-recurso';
-import { IndicadorEtapasCampeonato } from '@/components/ui/animacoes-futebol';
+import {
+  CarregandoCampo,
+  IndicadorEtapasCampeonato,
+} from '@/components/ui/animacoes-futebol';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useCampeonatosApi } from '@/contexts/campeonatos-api';
@@ -224,7 +227,8 @@ export function TelaDetalhesCampeonato() {
     }
   }
 
-  if (carregando) return <p role="status">Carregando campeonato...</p>;
+  if (carregando)
+    return <CarregandoCampo mensagem="Carregando campeonato..." />;
   if (falhou || !campeonato) {
     return (
       <div className="mx-auto w-full max-w-[1100px] space-y-4 px-4 py-10">
@@ -359,18 +363,23 @@ export function TelaDetalhesCampeonato() {
         ) : null}
 
         {carregandoProjecao ? (
-          <p role="status" className="mt-4 text-sm text-muted-foreground">
-            Carregando projeção...
-          </p>
+          <CarregandoCampo
+            mensagem="Carregando projeção..."
+            compacto
+            className="mt-4"
+          />
         ) : ehChaveamento ? (
           rodadasChaveamento.length > 0 ? (
-            <div className="mt-4 space-y-6">
+            <div
+              key={`${faseSelecionadaId}-${grupoSelecionadoId}`}
+              className="cl-aba-entrada mt-4 space-y-6"
+            >
               {rodadasChaveamento.map(([rodada, confrontos]) => (
                 <div key={rodada}>
                   <h3 className="font-display text-xl font-bold uppercase">
                     Rodada eliminatória {rodada}
                   </h3>
-                  <div className="mt-3 grid gap-3 md:grid-cols-2">
+                  <div className="cl-anim-stagger mt-3 grid gap-3 md:grid-cols-2">
                     {confrontos
                       .slice()
                       .sort((a, b) => a.ordem - b.ordem)
@@ -448,7 +457,10 @@ export function TelaDetalhesCampeonato() {
             />
           )
         ) : classificacao?.linhas.length ? (
-          <div className="mt-3">
+          <div
+            key={`${faseSelecionadaId}-${grupoSelecionadoId}`}
+            className="cl-aba-entrada mt-3"
+          >
             <p className="mb-2 text-xs text-muted-foreground sm:hidden">
               Deslize a tabela para ver todas as estatísticas.
             </p>
@@ -597,7 +609,7 @@ export function TelaDetalhesCampeonato() {
             description="Agenda e resultados aparecerão quando forem disponibilizados pela organização."
           />
         ) : (
-          <div className="mt-4 grid gap-3 md:grid-cols-2">
+          <div className="cl-anim-stagger mt-4 grid gap-3 md:grid-cols-2">
             {partidas.map((partida) => (
               <Card key={partida.partidaId} className="p-5">
                 <Link href={`/partidas/${partida.partidaId}`} className="block">

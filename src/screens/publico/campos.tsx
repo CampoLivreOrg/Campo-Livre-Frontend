@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BarraBusca } from '@/components/layout/barra-busca';
 import { DestaquePagina } from '@/components/layout/destaque-pagina';
 import { EstadoRecurso } from '@/components/layout/estado-recurso';
+import { CarregandoCampo } from '@/components/ui/animacoes-futebol';
 import { Button } from '@/components/ui/button';
 import { useCamposApi } from '@/contexts/campos-api';
 import { useMunicipiosApi } from '@/contexts/municipios-api';
@@ -161,7 +162,9 @@ export function TelaCampos() {
         </div>
       </section>
 
-      {carregando ? <p role="status">Carregando campos...</p> : null}
+      {carregando ? (
+        <CarregandoCampo mensagem="Carregando campos..." compacto />
+      ) : null}
       {!carregando && falhou ? (
         <EstadoRecurso
           kind="error"
@@ -179,7 +182,10 @@ export function TelaCampos() {
 
       {!carregando && resultado?.itens.length ? (
         <>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div
+            key={`${municipioId}-${statusOperacional}-${pagina}`}
+            className="cl-aba-entrada cl-anim-stagger grid gap-4 md:grid-cols-2 xl:grid-cols-3"
+          >
             {resultado.itens.map((campo) => (
               <article
                 key={campo.id}

@@ -9,7 +9,9 @@ import { BarraBusca } from '@/components/layout/barra-busca';
 import { DestaquePagina } from '@/components/layout/destaque-pagina';
 import { EstadoRecurso } from '@/components/layout/estado-recurso';
 import { Iniciais } from '@/components/layout/iniciais';
+import { CarregandoCampo } from '@/components/ui/animacoes-futebol';
 import { Button } from '@/components/ui/button';
+import { ImagemSuave } from '@/components/ui/imagem-suave';
 import { useCampeonatosApi } from '@/contexts/campeonatos-api';
 import { useMunicipiosApi } from '@/contexts/municipios-api';
 import { usePerfisLeaderboardsApi } from '@/layouts/provedores-aplicacao';
@@ -72,7 +74,7 @@ function TelaAtletasPrototipo() {
       </section>
 
       {atletas.length ? (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="cl-anim-stagger grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {atletas.map((atleta) => (
             <Link
               key={atleta.id}
@@ -433,12 +435,7 @@ function TelaAtletasIntegrado() {
           description="Escolha um campeonato público acima para consultar o ranking da competição."
         />
       ) : carregando ? (
-        <div
-          role="status"
-          className="rounded-md border border-border/70 bg-card px-6 py-10 text-center text-sm text-muted-foreground"
-        >
-          Carregando ranking...
-        </div>
+        <CarregandoCampo mensagem="Carregando ranking..." compacto />
       ) : falhou ? (
         <div className="space-y-4">
           <EstadoRecurso
@@ -459,9 +456,10 @@ function TelaAtletasIntegrado() {
       ) : aba === 'ATLETAS' ? (
         rankingAtletas && rankingAtletas.itens.length > 0 ? (
           <div
+            key={`atletas-${recorteConsulta}-${municipioId}-${campeonatoId}-${pagina}`}
             role="tabpanel"
             aria-label="Ranking de atletas"
-            className="overflow-x-auto border-y border-border bg-card"
+            className="cl-aba-entrada overflow-x-auto border-y border-border bg-card"
           >
             <table className="w-full min-w-[600px] border-collapse text-left text-sm">
               <thead>
@@ -503,7 +501,7 @@ function TelaAtletasIntegrado() {
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
                           {fotoUrl ? (
-                            <img
+                            <ImagemSuave
                               src={fotoUrl}
                               alt={`Foto de ${item.jogador.nome}`}
                               className="h-10 w-10 shrink-0 rounded-md border border-border object-cover"
@@ -568,9 +566,10 @@ function TelaAtletasIntegrado() {
         )
       ) : rankingTimes && rankingTimes.itens.length > 0 ? (
         <div
+          key={`times-${recorteConsulta}-${municipioId}-${campeonatoId}-${pagina}`}
           role="tabpanel"
           aria-label="Ranking de times"
-          className="overflow-x-auto border-y border-border bg-card"
+          className="cl-aba-entrada overflow-x-auto border-y border-border bg-card"
         >
           <table className="w-full min-w-[540px] border-collapse text-left text-sm">
             <thead>

@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BarraBusca } from '@/components/layout/barra-busca';
 import { DestaquePagina } from '@/components/layout/destaque-pagina';
 import { EstadoRecurso } from '@/components/layout/estado-recurso';
+import { CarregandoCampo } from '@/components/ui/animacoes-futebol';
 import { Button } from '@/components/ui/button';
 import { useCampeonatosApi } from '@/contexts/campeonatos-api';
 import { useMunicipiosApi } from '@/contexts/municipios-api';
@@ -181,7 +182,9 @@ export function TelaCampeonatos() {
         </p>
       </section>
 
-      {carregando ? <p role="status">Carregando campeonatos...</p> : null}
+      {carregando ? (
+        <CarregandoCampo mensagem="Carregando campeonatos..." compacto />
+      ) : null}
       {falhou ? (
         <div className="space-y-4">
           <EstadoRecurso
@@ -208,7 +211,10 @@ export function TelaCampeonatos() {
       ) : null}
 
       {resultado?.itens.length ? (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div
+          key={`${estado}-${municipioId}-${uf}-${pagina}`}
+          className="cl-aba-entrada cl-anim-stagger grid gap-4 md:grid-cols-2 xl:grid-cols-3"
+        >
           {resultado.itens.map((campeonato, index) => (
             <Link
               key={campeonato.id}

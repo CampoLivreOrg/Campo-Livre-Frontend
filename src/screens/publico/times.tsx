@@ -7,7 +7,9 @@ import { useEffect, useState } from 'react';
 import { BarraBusca } from '@/components/layout/barra-busca';
 import { DestaquePagina } from '@/components/layout/destaque-pagina';
 import { EstadoRecurso } from '@/components/layout/estado-recurso';
+import { CarregandoCampo } from '@/components/ui/animacoes-futebol';
 import { Button } from '@/components/ui/button';
+import { ImagemSuave } from '@/components/ui/imagem-suave';
 import { useTimesApi } from '@/contexts/times-api';
 import type { PaginaTimes } from '@/types/api/times';
 import { cn } from '@/utils/classes';
@@ -105,7 +107,9 @@ export function TelaTimes() {
         </p>
       </div>
 
-      {carregando ? <p role="status">Carregando times...</p> : null}
+      {carregando ? (
+        <CarregandoCampo mensagem="Carregando times..." compacto />
+      ) : null}
       {falhou ? (
         <EstadoRecurso
           kind="error"
@@ -122,7 +126,10 @@ export function TelaTimes() {
       ) : null}
 
       {resultado?.itens.length ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div
+          key={`${uf}-${pagina}`}
+          className="cl-aba-entrada cl-anim-stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
+        >
           {resultado.itens.map((time) => {
             const escudoUrl = normalizarUrlMidia(time.escudoUrl);
             return (
@@ -138,7 +145,7 @@ export function TelaTimes() {
                   <div>
                     <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-md bg-green-dark font-display text-lg font-bold text-white">
                       {escudoUrl ? (
-                        <img
+                        <ImagemSuave
                           src={escudoUrl}
                           alt=""
                           className="h-full w-full rounded-md object-cover"

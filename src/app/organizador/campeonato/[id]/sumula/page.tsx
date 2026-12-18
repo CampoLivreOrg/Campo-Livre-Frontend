@@ -1,6 +1,16 @@
+import dynamic from 'next/dynamic';
+
+import { CarregandoCampo } from '@/components/ui/animacoes-futebol';
 import { obterModoAplicacao } from '@/config/modo-aplicacao';
 import { EntradaSumulaSemPartida } from '@/screens/organizador/entrada-sumula-sem-partida';
-import { TelaSumulaChaveamento } from '@/screens/organizador/sumula-chaveamento';
+
+const TelaSumulaChaveamento = dynamic(
+  () =>
+    import('@/screens/organizador/sumula-chaveamento').then(
+      (m) => m.TelaSumulaChaveamento,
+    ),
+  { loading: () => <CarregandoCampo mensagem="Carregando súmula..." /> },
+);
 
 export default async function Page({
   params,

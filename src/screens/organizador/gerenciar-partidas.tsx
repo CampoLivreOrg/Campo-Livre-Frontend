@@ -13,7 +13,10 @@ import {
 
 import { CabecalhoPagina } from '@/components/layout/cabecalho-pagina';
 import { Card } from '@/components/ui/card';
-import { BannerCelebracaoCampo } from '@/components/ui/animacoes-futebol';
+import {
+  BannerCelebracaoCampo,
+  CarregandoCampo,
+} from '@/components/ui/animacoes-futebol';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useCamposApi } from '@/contexts/campos-api';
@@ -290,7 +293,7 @@ export function TelaGerenciarPartidas({
   }, [buscarPartidas, hydrated, identidadeSessao, iniciarCarregamento]);
 
   if (!hydrated || estadoCarregamento === 'carregando') {
-    return <p role="status">Carregando partidas...</p>;
+    return <CarregandoCampo mensagem="Carregando partidas..." compacto />;
   }
 
   if (estadoCarregamento === 'erro') {
@@ -365,7 +368,7 @@ export function TelaGerenciarPartidas({
           </p>
         </Card>
       ) : (
-        <div className="space-y-4">
+        <div className="cl-anim-stagger space-y-4">
           {agenda.map((partida) => {
             const detalhe = detalhes[partida.partidaId];
             if (!detalhe) return null;
@@ -965,7 +968,10 @@ export function TelaGerenciarPartidas({
           className="mt-5"
         />
       ) : feedback ? (
-        <p role="status" className="mt-5 text-sm font-semibold">
+        <p
+          role="status"
+          className="cl-alerta-entrada mt-5 text-sm font-semibold"
+        >
           {feedback}
         </p>
       ) : null}
